@@ -7999,7 +7999,7 @@ async function api(token,path,options={}){if(!token)throw Error('Connexion requi
 const dayTime=d=>new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date(d));
 function currentGarage(){return $('mcGarage')?.value||''}
 function mount(){if(!$('merchantMode'))return;const home=$('psPcHome');const features=home?.querySelector('.ps-pc-features');if(features&&!features.querySelector('.ps-rdv-home-card')){const b=document.createElement('button');b.className='ps-pc-card ps-pc-feature ps-rdv-home-card';b.type='button';b.innerHTML='<span class="ps-pc-icon ps-rdv-home-icon"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 15l2.5 2.5L16 12"/></svg></span><span><b>Rendez-vous</b><small>Planifier et gérer</small></span>';b.onclick=()=>open();features.append(b)}
-const wrap=$('merchantMode')?.querySelector('.mc-wrap');if(wrap&&!$('mc-appointments')){const view=document.createElement('div');view.id='mc-appointments';view.className='mc-view';view.innerHTML=`<div class="ps-rdv-wrap"><div class="ps-rdv-heading"><h2>Rendez-vous</h2><button class="ps-rdv-btn" id="psRdvNew">+ Nouveau rendez-vous</button></div><section class="ps-rdv-panel" id="psRdvForm" hidden><h3>Planifier un rendez-vous</h3><div class="ps-rdv-field"><label>Rechercher un client (nom ou code)</label><input id="psRdvSearch" placeholder="Nom, prénom ou code client" autocomplete="off"></div><div class="ps-rdv-results" id="psRdvResults"></div><div class="ps-rdv-selected" id="psRdvSelected" hidden></div><div class="ps-rdv-row"><div class="ps-rdv-field"><label>Date</label><input id="psRdvDate" type="date"></div><div class="ps-rdv-field"><label>Heure</label><input id="psRdvTime" type="time" value="09:00"></div></div><div class="ps-rdv-row"><div class="ps-rdv-field"><label>Durée (minutes)</label><input id="psRdvDuration" type="number" min="15" max="480" value="60"></div><div class="ps-rdv-field"><label>Garage</label><select id="psRdvGarage"></select></div></div><div class="ps-rdv-field"><label>Prestation / description</label><textarea id="psRdvService" rows="3" maxlength="500" placeholder="Ex. Montage de 4 pneumatiques et contrôle de géométrie"></textarea></div><div class="ps-rdv-field"><label>Note interne (non visible par le client)</label><textarea id="psRdvNote" rows="2"></textarea></div><button class="ps-rdv-btn" id="psRdvSave">Enregistrer le rendez-vous</button><div class="ps-rdv-message" id="psRdvMessage" role="status"></div></section><section class="ps-rdv-panel"><h3>Prochains rendez-vous</h3><div id="psRdvList">Chargement…</div></section></div>`;wrap.append(view);if(window.matchMedia('(min-width:1050px)').matches)$('psRdvForm').hidden=false;$('psRdvNew').onclick=()=>{$('psRdvForm').hidden=!$('psRdvForm').hidden;};$('psRdvSearch').oninput=()=>searchClients();$('psRdvSave').onclick=save;}
+const wrap=$('merchantMode')?.querySelector('.mc-wrap');if(wrap&&!$('mc-appointments')){const view=document.createElement('div');view.id='mc-appointments';view.className='mc-view';view.innerHTML=`<div class="ps-rdv-wrap"><div class="ps-rdv-heading"><h2>Rendez-vous</h2><button class="ps-rdv-btn" id="psRdvNew">+ Nouveau rendez-vous</button></div><section class="ps-rdv-panel" id="psRdvForm" hidden><h3>Planifier un rendez-vous</h3><div class="ps-rdv-field"><label>Rechercher un client (nom ou code)</label><input id="psRdvSearch" placeholder="Nom, prénom ou code client" autocomplete="off"></div><div class="ps-rdv-results" id="psRdvResults"></div><div class="ps-rdv-selected" id="psRdvSelected" hidden></div><div class="ps-rdv-row"><div class="ps-rdv-field"><label>Date</label><input id="psRdvDate" type="date"></div><div class="ps-rdv-field"><label>Heure</label><input id="psRdvTime" type="time" value="09:00"></div></div><div class="ps-rdv-row"><div class="ps-rdv-field"><label>Durée (minutes)</label><input id="psRdvDuration" type="number" min="15" max="480" value="60"></div><div class="ps-rdv-field"><label>Garage</label><select id="psRdvGarage"></select></div></div><div class="ps-rdv-field"><label>Prestation / description</label><textarea id="psRdvService" rows="3" maxlength="500" placeholder="Ex. Montage de 4 pneumatiques et contrôle de géométrie"></textarea></div><div class="ps-rdv-field"><label>Note interne (non visible par le client)</label><textarea id="psRdvNote" rows="2"></textarea></div><div class="ps108-form-actions"><button type="button" id="ps108Cancel" hidden>Annuler</button><button class="ps-rdv-btn" id="psRdvSave">Enregistrer le rendez-vous</button></div><div class="ps-rdv-message" id="psRdvMessage" role="status"></div></section><section class="ps-rdv-panel"><h3>Prochains rendez-vous</h3><div id="psRdvList">Chargement…</div></section></div>`;wrap.append(view);if(window.matchMedia('(min-width:1050px)').matches)$('psRdvForm').hidden=false;$('psRdvNew').onclick=()=>{$('psRdvForm').hidden=!$('psRdvForm').hidden;};$('psRdvSearch').oninput=()=>searchClients();$('psRdvSave').onclick=save;$('ps108Cancel').onclick=()=>{selected=null; $('psRdvSelected').hidden=true;$('psRdvResults').replaceChildren();$('psRdvSearch').value='';$('psRdvDate').value='';$('psRdvTime').value='09:00';$('psRdvDuration').value='60';$('psRdvService').value='';$('psRdvNote').value='';$('psRdvMessage').textContent='';$('psRdvGarage').disabled=false;const g=garageList.find(g=>String(g.ville).toLowerCase()===currentGarage().toLowerCase());if(g)$('psRdvGarage').value=g.id;$('psRdvSave').textContent='Enregistrer le rendez-vous';$('psRdvSave').onclick=save;};}
 const side=$('merchantMode')?.querySelector('.ps642-sidebar, .ps-pc-sidebar, .ps-merchant-sidebar, .mc-sidebar');if(side&&!side.querySelector('.ps-rdv-sidebar')){const b=document.createElement('button');b.className='ps-rdv-sidebar';b.textContent='▦  Rendez-vous';b.onclick=open;side.append(b)}
 }
 async function garages(){if(!merchantToken)return;garageList=await api(merchantToken,'garages?select=id,nom,ville');const select=$('psRdvGarage');if(select){select.innerHTML=garageList.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.nom||('Point S '+g.ville))+'</option>').join('');const current=garageList.find(g=>String(g.ville).toLowerCase()===currentGarage().toLowerCase());if(current)select.value=current.id}}
@@ -8040,6 +8040,7 @@ async function list(){
   const weekday=new Intl.DateTimeFormat('fr-FR',{weekday:'short',timeZone:'UTC'}).format(dt).replace('.','');
   const month=new Intl.DateTimeFormat('fr-FR',{month:'short',timeZone:'UTC'}).format(dt).replace('.','').toUpperCase();
   btn.innerHTML='<span>'+esc(weekday)+'</span><strong>'+dt.getUTCDate()+'</strong><small>'+esc(month)+'</small>';
+  if(available.has(key)&&matchMedia('(min-width:960px)').matches)btn.insertAdjacentHTML('beforeend','<i class="ps108-dot" aria-hidden="true"></i>');
   btn.setAttribute('aria-pressed',String(state.day===key));
   btn.onclick=()=>{state.day=state.day===key?null:key;list()};days.append(btn);
  }
@@ -8048,7 +8049,7 @@ async function list(){
  calendar.append(rail);
  const tabs=document.createElement('div');tabs.className='ps-v691-tabs';
  for(const [mode,label] of [['all','Tous'],['future','À venir'],['completed','Terminés'],['cancelled','Annulés']]){
-  const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.className=state.mode===mode?'active':'';
+  const btn=document.createElement('button');btn.type='button';btn.textContent=label; if(matchMedia('(min-width:960px)').matches){const count=rows.filter(r=>mode==='all'||(mode==='future'?r.statut==='confirme'&&new Date(r.debut)>=now:mode==='completed'?r.statut==='termine':r.statut==='annule')).length;btn.textContent=({all:'☰',future:'◷',completed:'✓',cancelled:'⊗'}[mode])+'  '+label+' ('+count+')';}btn.className=state.mode===mode?'active':'';
   btn.setAttribute('aria-pressed',String(state.mode===mode));btn.onclick=()=>{state.mode=mode;state.day=null;state.anchor=todayKey;list()};tabs.append(btn);
  }
  calendar.append(tabs);
@@ -8068,6 +8069,12 @@ async function list(){
   const garage=garageList.find(g=>g.id===r.garage_id);
   const el=document.createElement('div');el.className='ps-rdv-list-item ps-v684-appointment';
   el.innerHTML='<div class="ps-v684-date"><span>'+esc(weekday)+'</span><strong>'+esc(day)+'</strong><small class="ps-v698-month">'+esc(month)+'</small></div><div class="ps-v684-detail"><strong>'+esc(names.get(r.client_id)||'Client')+'</strong><small>'+esc(hour)+' · '+esc(r.prestation||'Rendez-vous')+' · <span class="ps-v698-garage"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V9l9-6 9 6v12"/><path d="M6 21V11h12v10M8 21v-7h8v7M6 11h12"/></svg><span>'+esc(garage?.ville||garage?.nom||'Garage')+'</span></span></small></div><div class="ps-v684-actions"><button type="button" class="ps-v684-edit">✎ Modifier</button><button type="button" class="ps-v684-confirm">✓ Confirmer</button></div>';
+  if(matchMedia('(min-width:960px)').matches){
+   const detail=el.querySelector('.ps-v684-detail'), line=detail.querySelector('small');
+   const time=document.createElement('span');time.className='ps108-time';time.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><span>'+esc(hour)+'</span>';detail.before(time);
+   if(line.firstChild?.nodeType===3)line.firstChild.textContent=line.firstChild.textContent.replace(hour+' · ','');
+   const status=document.createElement('span');status.className='ps108-status '+(r.statut==='termine'?'done':r.statut==='annule'?'cancelled':'confirmed');status.textContent=r.statut==='termine'?'✓ Terminé':r.statut==='annule'?'× Annulé':'✓ Confirmé';detail.after(status);
+  }
   el.querySelector('.ps-v684-edit').onclick=()=>{
    const form=$('psRdvForm');if(!form)return;
    form.hidden=false;
@@ -9050,5 +9057,30 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  html body #merchantMode.on #mc-appointments .ps-v6100-icon{width:64px!important;height:64px!important;flex:0 0 64px!important;}
  html body #merchantMode.on #mc-appointments .ps-v692-planning-heading{min-height:64px!important;}
 }
+</style>
+<style id="ps-v6108-approved-mockup">
+@media(min-width:960px){
+html body #merchantMode.on #mc-appointments .ps-rdv-heading h2{display:none!important}
+html body #merchantMode.on #mc-appointments .ps-rdv-heading{justify-content:flex-end!important;margin:0 0 16px!important}
+html body #merchantMode.on #mc-appointments .ps-v691-day i.ps108-dot{display:block!important;background:#0754b2!important;bottom:5px!important}
+html body #merchantMode.on #mc-appointments .ps-v691-day.today i.ps108-dot{background:#159b0d!important}
+html body #merchantMode.on #mc-appointments .ps-v691-day.selected:not(.today) i.ps108-dot{background:white!important}
+html body #merchantMode.on #mc-appointments .ps-v691-day{padding-bottom:15px!important}
+html body #merchantMode.on #mc-appointments .ps-v691-tabs{gap:7px!important;flex-wrap:wrap!important}
+html body #merchantMode.on #mc-appointments .ps-v691-tabs button{min-width:0!important;padding:9px 12px!important;font-size:12px!important;white-space:nowrap}
+html body #merchantMode.on #mc-appointments .ps-v691-tabs button.active{background:#0754b2!important;color:white!important;border-color:#0754b2!important}
+html body #merchantMode.on #mc-appointments .ps-v691-results .ps-v684-appointment{display:grid!important;grid-template-columns:58px auto minmax(0,1fr) auto 34px!important;gap:10px!important;align-items:center!important;padding:12px!important;min-height:96px!important;border:1px solid #cbdcf4!important}
+html body #merchantMode.on #mc-appointments .ps-v684-date{min-width:0!important;width:auto!important;padding-right:8px!important}
+html body #merchantMode.on #mc-appointments .ps108-time{display:flex;align-items:center;justify-content:center;gap:5px;background:#0754b2;color:white;border-radius:10px;padding:9px 10px;font-size:21px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+html body #merchantMode.on #mc-appointments .ps-v684-detail{min-width:0!important;overflow-wrap:anywhere;flex:1!important}
+html body #merchantMode.on #mc-appointments .ps-v684-detail small{line-height:1.6!important}
+html body #merchantMode.on #mc-appointments .ps108-status{font-size:11px;font-weight:750;border-radius:999px;padding:6px 9px;white-space:nowrap;background:#e0edff;color:#073b94}
+html body #merchantMode.on #mc-appointments .ps108-status.done{background:#e4f8df;color:#167d10}
+html body #merchantMode.on #mc-appointments .ps108-status.cancelled{background:#ffe9e9;color:#b42323}
+html body #merchantMode.on #mc-appointments .ps108-form-actions{display:flex;gap:10px;align-items:stretch}
+html body #merchantMode.on #mc-appointments #ps108Cancel{display:block!important;border:1px solid #0754b2;background:white;color:#073b94;border-radius:12px;padding:10px 16px;font-weight:750;cursor:pointer}
+html body #merchantMode.on #mc-appointments #psRdvSave{flex:1;width:auto!important}
+}
+@media(min-width:960px) and (max-width:1450px){html body #merchantMode.on #mc-appointments .ps-v691-results .ps-v684-appointment{grid-template-columns:48px auto minmax(0,1fr) 30px!important;gap:7px!important}html body #merchantMode.on #mc-appointments .ps108-status{grid-column:3;justify-self:start}html body #merchantMode.on #mc-appointments .ps-v692-menu{grid-column:4;grid-row:1/3}html body #merchantMode.on #mc-appointments .ps108-time{font-size:17px;padding:8px}}
 </style>
 </body></html>
