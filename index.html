@@ -8004,6 +8004,8 @@ const side=$('merchantMode')?.querySelector('.ps642-sidebar, .ps-pc-sidebar, .ps
 }
 async function garages(){if(!merchantToken)return;garageList=await api(merchantToken,'garages?select=id,nom,ville');const select=$('psRdvGarage');if(select){select.innerHTML=garageList.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.nom||('Point S '+g.ville))+'</option>').join('');const current=garageList.find(g=>String(g.ville).toLowerCase()===currentGarage().toLowerCase());if(current)select.value=current.id}}
 function open(){mount();if(typeof window.merchantView==='function')window.merchantView('appointments');else document.querySelectorAll('#merchantMode .mc-view').forEach(v=>v.classList.toggle('active',v.id==='mc-appointments'));garages().catch(showError);list().catch(showError)}
+function ps109Nav(){const nav=$('merchantMode')?.querySelector('nav.mc-swipe-menu');if(!nav)return;let b=nav.querySelector('.ps109-nav');if(!b){b=document.createElement('button');b.type='button';b.className='ps109-nav';b.dataset.v='appointments';b.title='Rendez-vous';b.setAttribute('aria-label','Rendez-vous');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg>Rendez-vous';b.onclick=()=>open();const clients=nav.querySelector('[data-v="clients"]');if(clients)clients.after(b);else nav.append(b);}const active=$('mc-appointments')?.classList.contains('active')===true;if(active){nav.querySelectorAll('button.active:not(.ps109-nav)').forEach(x=>x.classList.remove('active'));}b.classList.toggle('active',active);}
+let ps109Pending=false;function ps109Schedule(){if(ps109Pending)return;ps109Pending=true;requestAnimationFrame(()=>{ps109Pending=false;ps109Nav()})}new MutationObserver(ps109Schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});ps109Schedule();
 function showError(e){if($('psRdvList'))$('psRdvList').textContent='Impossible de charger les rendez-vous : '+e.message}
 let searchTimer;
 function searchClients(){clearTimeout(searchTimer);searchTimer=setTimeout(async()=>{const q=$('psRdvSearch')?.value.trim()||'';const out=$('psRdvResults');if(!out)return;out.replaceChildren();if(q.length<2)return;try{const rows=await api(merchantToken,'clients?select=id,prenom,nom,code_client&limit=30');clientRows=rows.filter(c=>([c.prenom,c.nom,c.code_client].join(' ').toLowerCase().includes(q.toLowerCase())));if(!clientRows.length){out.textContent='Aucun client trouvé parmi les fiches accessibles';return}clientRows.forEach(c=>{const b=document.createElement('button');b.textContent=[c.prenom,c.nom].filter(Boolean).join(' ')+' · '+(c.code_client||'');b.onclick=()=>{selected=c;$('psRdvSelected').hidden=false;$('psRdvSelected').textContent='Client : '+[c.prenom,c.nom].filter(Boolean).join(' ')+' · N° '+(c.code_client||'');out.replaceChildren()};out.append(b)})}catch(e){out.textContent='Recherche indisponible : '+e.message}},280)}
@@ -8033,7 +8035,7 @@ async function list(){
  const backBtn=document.createElement('button');backBtn.type='button';backBtn.className='ps-v691-arrow';backBtn.textContent='‹';backBtn.setAttribute('aria-label','Jours précédents');
  backBtn.onclick=()=>{state.anchor=shiftDay(state.anchor,-7);list()};rail.append(backBtn);
  const days=document.createElement('div');days.className='ps-v691-days';
- const weekStart=shiftDay(state.anchor,-displayDay(state.anchor).getUTCDay());
+ const weekStart=shiftDay(state.anchor,matchMedia("(min-width:960px)").matches?-3:-displayDay(state.anchor).getUTCDay());
  for(let offset=0;offset<7;offset++){
   const key=shiftDay(weekStart,offset),dt=displayDay(key);
   const btn=document.createElement('button');btn.type='button';btn.className='ps-v691-day'+(state.day===key?' selected':'')+(key===todayKey?' today':'');
@@ -8042,7 +8044,7 @@ async function list(){
   btn.innerHTML='<span>'+esc(weekday)+'</span><strong>'+dt.getUTCDate()+'</strong><small>'+esc(month)+'</small>';
   if(available.has(key)&&matchMedia('(min-width:960px)').matches)btn.insertAdjacentHTML('beforeend','<i class="ps108-dot" aria-hidden="true"></i>');
   btn.setAttribute('aria-pressed',String(state.day===key));
-  btn.onclick=()=>{state.day=state.day===key?null:key;list()};days.append(btn);
+  btn.onclick=()=>{state.day=state.day===key?null:key;if(matchMedia("(min-width:960px)").matches)state.anchor=key;list()};days.append(btn);
  }
  rail.append(days);
  const nextBtn=document.createElement('button');nextBtn.type='button';nextBtn.className='ps-v691-arrow';nextBtn.textContent='›';nextBtn.setAttribute('aria-label','Jours suivants');nextBtn.onclick=()=>{state.anchor=shiftDay(state.anchor,7);list()};rail.append(nextBtn);
@@ -8073,7 +8075,7 @@ async function list(){
    const detail=el.querySelector('.ps-v684-detail'), line=detail.querySelector('small');
    const time=document.createElement('span');time.className='ps108-time';time.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><span>'+esc(hour)+'</span>';detail.before(time);
    if(line.firstChild?.nodeType===3)line.firstChild.textContent=line.firstChild.textContent.replace(hour+' · ','');
-   const status=document.createElement('span');status.className='ps108-status '+(r.statut==='termine'?'done':r.statut==='annule'?'cancelled':'confirmed');status.textContent=r.statut==='termine'?'✓ Terminé':r.statut==='annule'?'× Annulé':'✓ Confirmé';detail.after(status);
+   const status=document.createElement('span');status.className='ps108-status '+(r.statut==='termine'?'done':r.statut==='annule'?'cancelled':'confirmed');status.textContent=r.statut==='termine'?'✓ Terminé':r.statut==='annule'?'× Annulé':'✓ Confirmé';const stack=document.createElement('div');stack.className='ps109-status-stack';stack.append(status);const garageBadge=line.querySelector('.ps-v698-garage');if(garageBadge)stack.append(garageBadge);if(line.firstChild?.nodeType===3)line.firstChild.textContent=line.firstChild.textContent.replace(/\s*·\s*$/,'');detail.after(stack);
   }
   el.querySelector('.ps-v684-edit').onclick=()=>{
    const form=$('psRdvForm');if(!form)return;
@@ -9082,5 +9084,22 @@ html body #merchantMode.on #mc-appointments #ps108Cancel{display:block!important
 html body #merchantMode.on #mc-appointments #psRdvSave{flex:1;width:auto!important}
 }
 @media(min-width:960px) and (max-width:1450px){html body #merchantMode.on #mc-appointments .ps-v691-results .ps-v684-appointment{grid-template-columns:48px auto minmax(0,1fr) 30px!important;gap:7px!important}html body #merchantMode.on #mc-appointments .ps108-status{grid-column:3;justify-self:start}html body #merchantMode.on #mc-appointments .ps-v692-menu{grid-column:4;grid-row:1/3}html body #merchantMode.on #mc-appointments .ps108-time{font-size:17px;padding:8px}}
+</style>
+<style id="ps-v6109-approved">
+@media(max-width:959px){#merchantMode .ps109-nav{display:none!important}}
+@media(min-width:960px){
+html body #merchantMode.on #mc-appointments .ps-v691-results .ps-v684-appointment{grid-template-columns: minmax(65px,86px) auto minmax(0,1fr) auto 34px!important;gap:12px!important;padding:9px 12px!important;min-height:96px!important}
+html body #merchantMode.on #mc-appointments .ps-v691-results .ps-v684-date{background:#EDF4FF!important;border:0!important;border-radius:12px!important;padding:7px 4px!important;width:100%!important;min-height:76px!important}
+html body #merchantMode.on #mc-appointments .ps-v684-date span{font-size:13px!important}
+html body #merchantMode.on #mc-appointments .ps-v684-date strong{font-size:32px!important}
+html body #merchantMode.on #mc-appointments .ps108-time{background:#DFEBFC!important;color:#073B94!important;font-size:15px!important;padding:7px 9px!important;border-radius:10px!important;gap:5px!important}
+html body #merchantMode.on #mc-appointments .ps108-time svg{width:15px;height:15px;flex:none}
+html body #merchantMode.on #mc-appointments .ps-v684-detail{border-left:1px solid #83aaf1;padding-left:12px!important}
+html body #merchantMode.on #mc-appointments .ps109-status-stack{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:88px}
+html body #merchantMode.on #mc-appointments .ps109-status-stack :is(.ps108-status,.ps-v698-garage){display:flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;width:100%!important;height:25px!important;font-size:12px!important;font-weight:750!important;border-radius:999px!important;padding:4px 8px!important;line-height:1!important;white-space:nowrap!important}
+html body #merchantMode.on #mc-appointments .ps109-status-stack .ps-v698-garage svg{width:13px!important;height:13px!important}
+html body #merchantMode.on #mc-appointments .ps-v691-results .ps-v692-menu{grid-column:5!important;grid-row:1!important}
+}
+@media(min-width:960px) and (max-width:1250px){html body #merchantMode.on #mc-appointments .ps-v691-results .ps-v684-appointment{grid-template-columns:60px auto minmax(0,1fr) auto 28px!important;gap:6px!important;padding:7px!important}html body #merchantMode.on #mc-appointments .ps108-time{padding:5px!important;font-size:13px!important}html body #merchantMode.on #mc-appointments .ps-v684-detail{padding-left:6px!important}html body #merchantMode.on #mc-appointments .ps109-status-stack{min-width:72px}html body #merchantMode.on #mc-appointments .ps109-status-stack :is(.ps108-status,.ps-v698-garage){font-size:10px!important;padding:3px!important}}
 </style>
 </body></html>
