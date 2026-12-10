@@ -7294,7 +7294,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  const desktop=window.matchMedia('(min-width:960px)');
  const KEY='ps_merchant_display_name_v635';
  function currentName(){try{return localStorage.getItem(KEY)||''}catch(e){return ''}}
- function updateName(){if(!desktop.matches)return;const name=currentName();if(!name)return;document.querySelectorAll('#merchantMode .mc-client-header .ch-copy strong,#merchantMode .mc-client-header .mc-greeting strong').forEach(el=>{if(el.textContent!==name)el.textContent=name});}
+ function updateName(){if(!desktop.matches)return;const name=currentName()||'Mon compte';document.querySelectorAll('#merchantMode .mc-client-header .ch-copy strong,#merchantMode .mc-client-header .mc-greeting strong,#merchantMode #ps642Header .ps642-hello strong').forEach(el=>{if(el.textContent!==name)el.textContent=name});}
  function garageSelect(){return document.querySelector('#merchantMode #mcGarage')}
  function syncGarage(){const sel=garageSelect();if(!sel)return;const b=document.querySelector('#merchantMode .ch-garage b');if(b)b.textContent='Point S '+sel.value;}
  function install(){if(!desktop.matches)return;const dialog=document.getElementById('psMerchantSettings');if(!dialog||dialog.dataset.v635==='1')return;dialog.dataset.v635='1';
