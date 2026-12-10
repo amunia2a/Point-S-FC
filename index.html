@@ -9318,4 +9318,49 @@ window.addEventListener('ps-auth-session',async e=>{const n=++epoch;ctx=null;bus
 #merchantMode #mc-clientdetail .mcf-stats .rnf-v651-fullvisit:disabled{background:#e6f5e8!important;color:#23743a!important;}
 }
 </style>
+<style id="ps142-desktop-detail">
+@media(min-width:960px){
+#merchantMode #mc-clientdetail .mcf-profile,#merchantMode #mc-clientdetail .mcf-client-panel{background:linear-gradient(115deg,#edf7ff,#f1f5ff 60%,#f5f0ff)!important;border:1px solid #cfe2fa!important;border-radius:23px!important;}
+#merchantMode #mc-clientdetail .mcf-profile{padding:60px 26px 26px!important;gap:24px!important;margin-bottom:20px!important}
+#merchantMode #mc-clientdetail .mcf-profile .mcf-active{top:16px!important;right:24px!important}
+#merchantMode #mc-clientdetail .mc-subback{width:42px!important;height:42px!important;background:white!important;color:#073b94!important;border:1px solid #dbe7f7!important;box-shadow:0 2px 8px #164b8010}
+#merchantMode #mc-clientdetail .mcf-stats{gap:14px!important}
+#merchantMode #mc-clientdetail .mcf-stats .mcf-rewards svg{display:none!important}
+#merchantMode #mc-clientdetail .mcf-stats .mcf-rewards:before{content:'';width:25px;height:25px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M7 3v4m10-4v4M3 10h18'/%3E%3C/svg%3E") center/contain no-repeat}
+#merchantMode #mc-clientdetail [data-mcf-panel="infos"]:has(.ps142-form)>:not(.ps142-form){display:none!important}
+#merchantMode #mc-clientdetail .ps142-form{padding:20px;color:#073b94;font-size:14px}
+#merchantMode #mc-clientdetail .ps142-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:24px;align-items:start}
+#merchantMode #mc-clientdetail .ps142-form label{display:block;font-weight:700;margin:0 0 12px}
+#merchantMode #mc-clientdetail .ps142-form input,#merchantMode #mc-clientdetail .ps142-form textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;border:1px solid #d4e1f3;border-radius:10px;padding:12px;background:white;color:#174580;font:inherit}
+#merchantMode #mc-clientdetail .ps142-form textarea{min-height:180px;resize:vertical}
+#merchantMode #mc-clientdetail .ps142-vehicle{background:white;border:1px solid #dce8f8;border-radius:12px;padding:12px;margin:10px 0}
+#merchantMode #mc-clientdetail .ps142-form button{border:0;border-radius:10px;background:#155696;color:white;padding:12px 20px;font-weight:700;cursor:pointer}
+#merchantMode #mc-clientdetail .ps142-form button:disabled{opacity:.55;cursor:default}
+#merchantMode #mc-clientdetail .ps142-footer{display:flex;justify-content:flex-end;align-items:center;gap:16px;margin-top:16px}
+#merchantMode #mc-clientdetail .ps142-status{flex:1;overflow-wrap:anywhere}
+#merchantMode #mc-clientdetail .ps142-form h3{margin:0 0 14px;font-size:17px}
+#merchantMode #mc-clientdetail .ps142-form[hidden]{display:none!important}
+}
+@media(max-width:959px){#merchantMode #mc-clientdetail .ps142-form{display:none!important}}
+</style><script id="ps142-desktop-detail-script">
+(()=>{'use strict';
+const base='https://lsffbioatihkjtiutgma.supabase.co/rest/v1/',key='sb_publishable_Bx6iHefBbFc7dHy3CwEvmA_oLfVM36r',desktop=matchMedia('(min-width:960px)');
+let token=null,epoch=0,current='',form=null;
+const view=()=>document.getElementById('mc-clientdetail');
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function req(t,path,body){const r=await fetch(base+path,{method:body?'POST':'GET',headers:{apikey:key,Authorization:'Bearer '+t,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const raw=await r.text();let data=null;try{data=JSON.parse(raw)}catch(_){}if(!r.ok)throw Error(data?.message||'Erreur Supabase '+r.status);return data}
+const rpc=(t,n,b)=>req(t,'rpc/'+n,b);
+const field=(label,name,value,max)=>`<label>${label}<input name="${name}" maxlength="${max}" value="${esc(value)}"></label>`;
+function vehicle(x={}){return `<div class="ps142-vehicle" data-id="${esc(x.id||'')}">${field('Marque','marque',x.marque,100)}${field('Modèle','modele',x.modele,100)}${field('Immatriculation','immatriculation',x.immatriculation,30)}</div>`}
+function reset(){epoch++;current='';form?.remove();form=null}
+async function load(id,panel){const run=++epoch,t=token;current=id;form?.remove();const f=document.createElement('form');f.className='ps142-form';form=f;panel.append(f);f.textContent='Chargement des informations…';const valid=()=>run===epoch&&t===token&&view()?.dataset.psSelectedClientId===id&&f.isConnected;
+try{const [cs,vs,ns]=await Promise.all([req(t,'clients?select=id,telephone,adresse,email,email_contact&id=eq.'+encodeURIComponent(id)),req(t,'vehicules?select=id,marque,modele,immatriculation&client_id=eq.'+encodeURIComponent(id)),req(t,'notes_clients?select=note&client_id=eq.'+encodeURIComponent(id))]);if(!valid())return;if(!cs?.length)throw Error('Client inaccessible');const c=cs[0];let note=ns[0]?.note||'';
+f.innerHTML=`<div class="ps142-grid"><div><h3>Informations client</h3>${field('Téléphone','telephone',c.telephone,40)}${field('E-mail de contact','email',c.email_contact??c.email,254)}${field('Adresse','adresse',c.adresse,500)}<h3>Véhicules</h3><div class="ps142-vehicles">${vs.map(vehicle).join('')||vehicle()}</div><button type="button" class="ps142-add">+ Ajouter un véhicule</button></div><div><h3>Notes</h3><label>Notes internes<textarea name="note" maxlength="10000" placeholder="Saisir une note (informations, préférences, etc.)">${esc(note)}</textarea></label><small>Réservées aux commerçants autorisés.</small></div></div><div class="ps142-footer"><span class="ps142-status" role="status"></span><button type="submit">Enregistrer</button></div>`;
+f.querySelector('.ps142-add').onclick=()=>f.querySelector('.ps142-vehicles').insertAdjacentHTML('beforeend',vehicle());
+f.onsubmit=async e=>{e.preventDefault();if(!valid())return;const status=f.querySelector('.ps142-status'),get=n=>f.elements.namedItem(n).value.trim(),phone=get('telephone'),address=get('adresse'),email=get('email'),newNote=f.elements.namedItem('note').value;const rows=[...f.querySelectorAll('.ps142-vehicle')].map(el=>({el,id:el.dataset.id,...Object.fromEntries([...el.querySelectorAll('input')].map(i=>[i.name,i.value.trim()]))}));const controls=[...f.querySelectorAll('input,textarea,button')];controls.forEach(x=>x.disabled=true);status.textContent='Enregistrement…';let done=0;try{if(email&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))throw Error('Adresse e-mail invalide');if(phone!==(c.telephone||'')||address!==(c.adresse||'')){await rpc(t,'ps_modifier_coordonnees_client',{p_client_id:id,p_telephone:phone,p_adresse:address});done++;c.telephone=phone;c.adresse=address;}if(!valid())return;if(email!==(c.email_contact??c.email??'')){await rpc(t,'ps_modifier_email_contact',{p_client_id:id,p_email_contact:email});done++;c.email_contact=email||null;}if(!valid())return;for(const x of rows){const old=vs.find(v=>v.id===x.id);if(!x.marque&&!x.modele&&!x.immatriculation&&!x.id)continue;if(old&&['marque','modele','immatriculation'].every(k=>(old[k]||'')===x[k]))continue;const b={p_client_id:id,p_marque:x.marque,p_modele:x.modele,p_immatriculation:x.immatriculation};if(x.id){await rpc(t,'ps_modifier_vehicule_client',{...b,p_vehicule_id:x.id});Object.assign(old||{},x);}else{const newId=await rpc(t,'ps_ajouter_vehicule_client',b);x.el.dataset.id=newId;vs.push({...x,id:newId});}done++;if(!valid())return;}if(newNote!==note){await rpc(t,'ps_enregistrer_note_client',{p_client_id:id,p_note:newNote});note=newNote;done++;}if(!valid())return;await load(id,panel);if(form?.querySelector('.ps142-status'))form.querySelector('.ps142-status').textContent='Informations enregistrées.';const top=view()?.querySelector('.mcf-phone-top');if(top)top.textContent=phone; }catch(err){if(valid())status.textContent=(done?'Enregistrement partiel : ':'Échec : ')+err.message;}finally{controls.forEach(x=>x.disabled=false)}};
+}catch(e){if(valid()){f.textContent='Impossible de charger les informations : '+e.message+' ';const b=document.createElement('button');b.type='button';b.textContent='Réessayer';b.onclick=()=>load(id,panel);f.append(b)}}}
+function check(){const v=view(),id=v?.dataset.psSelectedClientId,p=v?.querySelector('[data-mcf-panel="infos"]');if(!desktop.matches||!token||!id||!p){if(form)reset();return}if(current!==id||!form?.isConnected)load(id,p)}
+window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.detail.token:null;if(next!==token){reset();token=next;check()}});desktop.addEventListener('change',check);function start(){const v=view();if(!v)return;new MutationObserver(check).observe(v,{subtree:true,childList:true,attributes:true,attributeFilter:['data-ps-selected-client-id']});check()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>
 </body></html>
