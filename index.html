@@ -9290,4 +9290,14 @@ window.ps139SaveName=async value=>{const c=ctx;valid(c);await write(c,{prenom:va
 window.ps139SaveAvatar=async file=>{const c=ctx;valid(c);if(busy)throw Error('Enregistrement déjà en cours');const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];if(!ext||file.size>3*1024*1024)throw Error('Choisissez une image JPEG, PNG ou WebP de 3 Mo maximum.');busy=true;const path=c.uid+'/'+crypto.randomUUID()+'.'+ext;try{await req(c,'/storage/v1/object/avatars-commercants/'+path,{method:'POST',headers:{'Content-Type':file.type},body:file});await write(c,{avatar_path:path});const old=c.path;c.path=path;avatar(URL.createObjectURL(file));if(old&&old.startsWith(c.uid+'/'))try{await req(c,'/storage/v1/object/avatars-commercants',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[old]})})}catch(e){console.warn('Ancienne photo non supprimée',e)} }finally{if(ctx===c)busy=false}};
 window.addEventListener('ps-auth-session',async e=>{const n=++epoch;ctx=null;busy=false;name='';avatar(null);paint();if(!e.detail?.merchant||!e.detail.token)return;const c={token:e.detail.token,ready:false};ctx=c;try{const u=await (await req(c,'/auth/v1/user')).json();if(n!==epoch)return;c.uid=u.id;const rows=await (await req(c,'/rest/v1/profils_commercants?select=prenom,avatar_path&auth_user_id=eq.'+encodeURIComponent(c.uid))).json();if(n!==epoch)return;c.ready=true;name=rows[0]?.prenom||'';c.path=rows[0]?.avatar_path||null;paint();if(c.path&&c.path.startsWith(c.uid+'/')){const r=await req(c,'/storage/v1/object/authenticated/avatars-commercants/'+c.path.split('/').map(encodeURIComponent).join('/'));const blob=await r.blob();if(n===epoch)avatar(URL.createObjectURL(blob));}}catch(err){if(n===epoch)console.warn('Profil commerçant :',err.message)}});
 })();
-</script></body></html>
+</script><style id="ps-v6140-desktop-clients">
+@media (min-width:960px){
+#merchantMode #mc-clients .mcl-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+#merchantMode #mc-clients .mcl-card{min-width:0;}
+#merchantMode #mc-clients .mcl-meta>span:last-child{background:#e0ebfa!important;color:#073b94!important;}
+#merchantMode #mc-clients .mcl-meta>span:last-child b{color:#073b94!important;}
+#merchantMode #mc-clients .mcl-card .mcl-badge:not(.vip):not(.follow):not(.new){display:inline-flex!important;align-items:center!important;gap:6px!important;background:#e6f5e8!important;color:#23743a!important;border:0!important;border-radius:12px!important;padding:7px 10px!important;}
+#merchantMode #mc-clients .mcl-card .mcl-badge:not(.vip):not(.follow):not(.new)::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#279344;flex:none;}
+}
+</style>
+</body></html>
