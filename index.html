@@ -7293,20 +7293,20 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 (function(){
  const desktop=window.matchMedia('(min-width:960px)');
  const KEY='ps_merchant_display_name_v635';
- function currentName(){try{return localStorage.getItem(KEY)||''}catch(e){return ''}}
+ function currentName(){return window.ps139MerchantName?.()||'Mon compte'}
  function updateName(){if(!desktop.matches)return;const name=currentName()||'Mon compte';document.querySelectorAll('#merchantMode .mc-client-header .ch-copy strong,#merchantMode .mc-client-header .mc-greeting strong,#merchantMode #ps642Header .ps642-hello strong').forEach(el=>{if(el.textContent!==name)el.textContent=name});}
  function garageSelect(){return document.querySelector('#merchantMode #mcGarage')}
  function syncGarage(){const sel=garageSelect();if(!sel)return;const b=document.querySelector('#merchantMode .ch-garage b');if(b)b.textContent='Point S '+sel.value;}
  function install(){if(!desktop.matches)return;const dialog=document.getElementById('psMerchantSettings');if(!dialog||dialog.dataset.v635==='1')return;dialog.dataset.v635='1';
   const info=dialog.querySelector('.ps-settings-info');if(!info)return;
-  const old=dialog.querySelector('.ps-settings-note');if(old)old.textContent='Le nom est enregistré uniquement dans ce navigateur. Le garage utilise le sélecteur existant et ses autorisations. Aucun accès Supabase n’est modifié.';
+  const old=dialog.querySelector('.ps-settings-note');if(old)old.textContent='Le prénom et la photo sont enregistrés dans votre compte Supabase.';
   const name=document.createElement('label');name.className='ps-v635-field';name.textContent='Nom affiché du compte';const inp=document.createElement('input');inp.type='text';inp.maxLength=60;inp.placeholder='Votre nom';name.appendChild(inp);info.after(name);
   const garage=document.createElement('label');garage.className='ps-v635-field';garage.textContent='Garage sélectionné';const select=document.createElement('select');garage.appendChild(select);name.after(garage);
   const save=document.createElement('button');save.type='button';save.className='ps-v635-save';save.textContent='Enregistrer';garage.after(save);
   const status=document.createElement('p');status.className='ps-v635-status';save.after(status);
   function refresh(){inp.value=currentName()||document.querySelector('#merchantMode .mc-client-header .ch-copy strong')?.textContent?.trim()||'';select.replaceChildren();const source=garageSelect();if(source){Array.from(source.options).forEach(opt=>{const o=document.createElement('option');o.value=opt.value;o.textContent=opt.textContent;select.appendChild(o)});select.value=source.value;}else{const o=document.createElement('option');o.textContent='Garage indisponible';select.appendChild(o);select.disabled=true;}status.textContent='';}
   const observer=new MutationObserver(()=>{if(!dialog.hidden)refresh()});observer.observe(dialog,{attributes:true,attributeFilter:['hidden']});
-  save.addEventListener('click',()=>{const value=inp.value.trim();if(value.length>60)return;if(value){try{localStorage.setItem(KEY,value)}catch(e){status.textContent='Enregistrement local impossible';return}}else{try{localStorage.removeItem(KEY)}catch(e){}}const source=garageSelect();if(source&&!select.disabled&&Array.from(source.options).some(o=>o.value===select.value)&&source.value!==select.value){source.value=select.value;source.dispatchEvent(new Event('change',{bubbles:true}));}updateName();syncGarage();status.textContent='Préférences enregistrées sur cet appareil.';});
+  save.addEventListener('click',async()=>{const value=inp.value.trim();if(value.length>60)return;save.disabled=true;status.textContent='Enregistrement…';try{await window.ps139SaveName(value);const source=garageSelect();if(source&&!select.disabled&&Array.from(source.options).some(o=>o.value===select.value)&&source.value!==select.value){source.value=select.value;source.dispatchEvent(new Event('change',{bubbles:true}));}updateName();syncGarage();status.textContent='Préférences enregistrées.';}catch(e){status.textContent='Enregistrement impossible : '+e.message;}finally{save.disabled=false;}});
  }
  function start(){if(!desktop.matches)return;updateName();syncGarage();install();const mode=document.getElementById('merchantMode');if(!mode)return;const observer=new MutationObserver(()=>{updateName();install()});observer.observe(mode,{childList:true,subtree:true});}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
@@ -7475,11 +7475,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   });}
   if(!dialog.querySelector('.ps-v641-profile')){
    const section=document.createElement('div');section.className='ps-v641-profile';
-   section.innerHTML='<div class="ps-v641-profile-avatar" aria-hidden="true">♙</div><div class="ps-v641-profile-copy"><span>Photo de profil</span><button type="button" class="ps-v641-photo-btn">Modifier la photo</button><span class="ps-v641-profile-note">Aperçu temporaire. Enregistrement Supabase à configurer.</span></div>';
+   section.innerHTML='<div class="ps-v641-profile-avatar" aria-hidden="true">♙</div><div class="ps-v641-profile-copy"><span>Photo de profil</span><button type="button" class="ps-v641-photo-btn">Modifier la photo</button><span class="ps-v641-profile-note">Photo enregistrée dans votre compte.</span></div>';
    const field=dialog.querySelector('.ps-v635-field');if(field)field.before(section);else dialog.querySelector('.ps-settings-info')?.after(section);
    section.querySelector('button').addEventListener('click',choose);
   }
-  const note=dialog.querySelector('.ps-settings-note');if(note)note.textContent='Photo : aperçu temporaire uniquement, sans sauvegarde. Le nom reste enregistré localement dans cette version ; synchronisation Supabase à configurer. Les autorisations des garages restent inchangées.';
+  const note=dialog.querySelector('.ps-settings-note');if(note)note.textContent='Votre prénom et votre photo sont conservés dans votre compte. Les autorisations des garages restent inchangées.';
   paint();
  }
  function choose(){if(!desktop.matches)return;$('#psV641PhotoInput')?.click()}
@@ -7533,7 +7533,7 @@ function allowed(){const s=original();return s?Array.from(s.options).filter(o=>!
 function active(){return original()?.value||''}
 function updateGarage(value){const s=original();if(!s||!allowed().some(o=>o.value===value))return false;if(s.value!==value){s.value=value;s.dispatchEvent(new Event('change',{bubbles:true}));}refresh();return true}
 function buildMenu(menu,onPick,value){menu.replaceChildren();const opts=allowed();if(!opts.length){const t=document.createElement('div');t.textContent='Aucun garage disponible';t.style.padding='12px';menu.appendChild(t);return}opts.forEach(o=>{const b=document.createElement('button');b.type='button';b.className='ps642-option';b.setAttribute('role','option');b.setAttribute('aria-selected',String(o.value===value));b.textContent=label(o);if(o.value===value)b.insertAdjacentText('beforeend','  ✓');b.addEventListener('click',()=>{onPick(o.value);menu.hidden=true});menu.appendChild(b)})}
-function currentName(){try{return localStorage.getItem(key)||''}catch(e){return ''}}
+function currentName(){return window.ps139MerchantName?.()||'Mon compte'}
 function refresh(){if(!mq.matches)return;const h=$('#ps642Header');if(!h)return;const name=currentName()||$('#merchantMode .mc-client-header .mc-greeting strong')?.textContent?.trim()||'Mon compte';h.querySelector('.ps642-hello strong').textContent=name;const opt=allowed().find(o=>o.value===active());h.querySelector('.ps642-garage-trigger span').textContent=label(opt);const menu=h.querySelector('.ps642-menu');if(!menu.hidden)buildMenu(menu,updateGarage,active());const dialog=$('#psMerchantSettings');const btn=dialog?.querySelector('.ps642-settings-trigger');if(btn){const val=selectedGarage&&allowed().some(o=>o.value===selectedGarage)?selectedGarage:active();btn.querySelector('span').textContent=label(allowed().find(o=>o.value===val));}}
 function choose(){let inp=$('#psV641PhotoInput');if(inp)inp.click()}
 function paint(){const img=$('#ps642Header .ps642-avatar img');if(img){if(photoUrl){img.src=photoUrl;img.hidden=false}else img.hidden=true}}
@@ -7633,14 +7633,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  'use strict';
  const mq=window.matchMedia('(min-width:960px)');
  let preview=null;
+ window.addEventListener('ps139-avatar',e=>{preview=e.detail;paint()});
  const camera='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3"/></svg>';
  const person='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-8 8-8s8 3.5 8 8"/></svg>';
  function input(){
    let el=document.getElementById('ps644ProfileInput');
    if(!el){el=document.createElement('input');el.type='file';el.id='ps644ProfileInput';el.accept='image/png,image/jpeg,image/webp';el.hidden=true;document.body.appendChild(el);
-    el.addEventListener('change',function(){const file=el.files&&el.files[0];if(!file)return;
-      if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>3*1024*1024){alert('Choisissez une image PNG, JPEG ou WebP de 3 Mo maximum.');el.value='';return}
-      if(preview)URL.revokeObjectURL(preview);preview=URL.createObjectURL(file);paint();el.value='';
+    el.addEventListener('change',async function(){const file=el.files?.[0];el.value='';if(!file)return;try{await window.ps139SaveAvatar(file)}catch(e){alert('Photo non enregistrée : '+e.message)}
     });
    }
    return el;
@@ -9276,4 +9275,19 @@ window.addEventListener('ps-auth-session',e=>{epoch++;seq++;token=e.detail?.toke
 #merchantMode #mc-rewards #mcAwardList .mc-award-row-new{background:#fff!important;border:1px solid #dbe7f7!important;border-radius:16px!important;padding:12px 14px;min-height:78px;box-shadow:0 2px 8px rgba(23,75,137,.035);color:#104984}
 #merchantMode #mc-rewards #mcAwardList .mc-award-main b{color:#104984}
 }
-</style></body></html>
+</style><script id="ps139-merchant-persistence">
+(()=>{'use strict';
+const BASE='https://lsffbioatihkjtiutgma.supabase.co', KEY='sb_publishable_Bx6iHefBbFc7dHy3CwEvmA_oLfVM36r';
+let ctx=null, epoch=0, name='', photo=null, busy=false;
+const headers=c=>({apikey:KEY,Authorization:'Bearer '+c.token});
+async function req(c,path,opts={}){const r=await fetch(BASE+path,{...opts,headers:{...headers(c),...opts.headers},cache:'no-store'});if(!r.ok)throw Error('Supabase HTTP '+r.status);return r}
+function valid(c){if(!c||c!==ctx||!c.uid||!c.ready)throw Error('Profil indisponible, reconnectez-vous.');}
+function paint(){document.querySelectorAll('#merchantMode #ps642Header .ps642-hello strong,#merchantMode .mc-client-header .mc-greeting strong,#merchantMode .mc-client-header .ch-copy strong').forEach(e=>{if(e.textContent!==(name||'Mon compte'))e.textContent=name||'Mon compte'});}
+function avatar(url){if(photo)URL.revokeObjectURL(photo);photo=url;window.dispatchEvent(new CustomEvent('ps139-avatar',{detail:url}));}
+window.ps139MerchantName=()=>name;
+async function write(c,fields){valid(c);const r=await req(c,'/rest/v1/profils_commercants?on_conflict=auth_user_id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify({auth_user_id:c.uid,...fields,updated_at:new Date().toISOString()})});const rows=await r.json();valid(c);if(rows.length!==1)throw Error('Profil non enregistré');}
+window.ps139SaveName=async value=>{const c=ctx;valid(c);await write(c,{prenom:value||null});name=value;paint();};
+window.ps139SaveAvatar=async file=>{const c=ctx;valid(c);if(busy)throw Error('Enregistrement déjà en cours');const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];if(!ext||file.size>3*1024*1024)throw Error('Choisissez une image JPEG, PNG ou WebP de 3 Mo maximum.');busy=true;const path=c.uid+'/'+crypto.randomUUID()+'.'+ext;try{await req(c,'/storage/v1/object/avatars-commercants/'+path,{method:'POST',headers:{'Content-Type':file.type},body:file});await write(c,{avatar_path:path});const old=c.path;c.path=path;avatar(URL.createObjectURL(file));if(old&&old.startsWith(c.uid+'/'))try{await req(c,'/storage/v1/object/avatars-commercants',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[old]})})}catch(e){console.warn('Ancienne photo non supprimée',e)} }finally{if(ctx===c)busy=false}};
+window.addEventListener('ps-auth-session',async e=>{const n=++epoch;ctx=null;busy=false;name='';avatar(null);paint();if(!e.detail?.merchant||!e.detail.token)return;const c={token:e.detail.token,ready:false};ctx=c;try{const u=await (await req(c,'/auth/v1/user')).json();if(n!==epoch)return;c.uid=u.id;const rows=await (await req(c,'/rest/v1/profils_commercants?select=prenom,avatar_path&auth_user_id=eq.'+encodeURIComponent(c.uid))).json();if(n!==epoch)return;c.ready=true;name=rows[0]?.prenom||'';c.path=rows[0]?.avatar_path||null;paint();if(c.path&&c.path.startsWith(c.uid+'/')){const r=await req(c,'/storage/v1/object/authenticated/avatars-commercants/'+c.path.split('/').map(encodeURIComponent).join('/'));const blob=await r.blob();if(n===epoch)avatar(URL.createObjectURL(blob));}}catch(err){if(n===epoch)console.warn('Profil commerçant :',err.message)}});
+})();
+</script></body></html>
