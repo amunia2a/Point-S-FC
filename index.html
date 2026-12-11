@@ -8159,22 +8159,19 @@ const appointmentIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 // À renseigner après confirmation des numéros par l'utilisateur.
 const psRdvPhoneByGarage={'Point S Ajaccio':'0495226440','Point S Alata':'0495290190'};
 function emptyClientAppointment(back){
-  const garage=clientGarageLabel();
-  back.innerHTML='<h3>'+appointmentIcon+' Mon prochain rendez-vous</h3>'+
-   '<div class="ps-rdv-white ps-rdv-no-v666">'+
-   '<div class="ps-rdv-no-icon-v666" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M9 14l6 5M15 14l-6 5"/></svg></div>'+
-   '<strong>Aucun rendez-vous programmé</strong>'+
-   '<p>Vous n’avez aucun rendez-vous à venir.</p>'+
-   '<div class="ps-rdv-no-garage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span>'+esc(garage||'Sélectionnez votre garage')+'</span></div>'+
-   '<button type="button" class="ps-rdv-no-contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 1.8L7 10.5a16 16 0 0 0 6.5 6.5l2-2a2 2 0 0 1 1.8-.6l3 .5a2 2 0 0 1 1.7 2.1Z"/></svg>Contacter mon garage</button></div>';
+  back.innerHTML='<div class="ps-rdv-no-v666 ps152-empty"><strong>Aucun rendez-vous programmé</strong><p>Vous n’avez pas encore de rendez-vous.</p><div class="ps152-script">Planifiez votre prochain entretien !<svg viewBox="0 0 200 18" aria-hidden="true"><path fill="#8cdd21" d="M0 17 Q100 -9 194 5 Q204 10 191 11 Q100 2 0 17Z"/></svg></div><button type="button" class="ps-rdv-no-contact">'+appointmentIcon+' Prendre un rendez-vous</button></div>';
   back.querySelector('.ps-rdv-no-contact').addEventListener('click',e=>{
     e.preventDefault();e.stopPropagation();
-    const selected=clientGarageLabel();
-    const phone=selected&&psRdvPhoneByGarage[selected];
-    if(!phone){alert(selected?'Le numéro de '+selected+' n’est pas encore configuré.':'Veuillez sélectionner votre garage.');return;}
-    const clean=String(phone).replace(/[^+\d]/g,'');
-    if(!/^\+?\d{8,15}$/.test(clean)){alert('Numéro du garage invalide.');return;}
-    window.location.href='tel:'+clean;
+    let dialog=document.getElementById('ps152-garage-dialog');
+    if(!dialog){
+      dialog=document.createElement('dialog');dialog.id='ps152-garage-dialog';
+      dialog.innerHTML='<h2>Prendre un rendez-vous</h2><p>Choisissez le garage à appeler.</p>'+Object.entries(psRdvPhoneByGarage).map(([name,phone])=>'<a href="tel:'+phone+'">'+esc(name)+' <span>Appeler</span></a>').join('')+'<button type="button">Annuler</button>';
+      dialog.querySelector('button').onclick=()=>dialog.close();
+      dialog.addEventListener('click',ev=>{ev.stopPropagation();if(ev.target===dialog)dialog.close();});
+      dialog.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>dialog.close()));
+      document.body.appendChild(dialog);
+    }
+    if(!dialog.open)dialog.showModal();
   });
 }
 let rdvRequestSerial=0;
@@ -9368,7 +9365,8 @@ window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.de
 #merchantMode #mc-clientdetail .mcf-stats .rnf-v651-fullvisit:not(:disabled)::before{width:45px!important;height:45px!important;flex:0 0 45px!important;border-radius:50%!important;mask:none!important;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23073b94' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 17H3v-5l3-6h12l3 6v5h-2M5 17h14M5 17v2m14-2v2M3 12h18M7 15h1m8 0h1'/%3E%3C/svg%3E") center/25px 25px no-repeat!important}
 }
 </style>
-<!-- V6.150 TEST -->
+<!-- V6.151 TEST -->
+<!-- V6.152 TEST -->
 <style id="ps145-detail">@media(min-width:960px){#merchantMode #mc-clientdetail .mcf-profile{padding-top:60px!important;gap:24px!important}#merchantMode #mc-clientdetail .mcf-stats{gap:16px!important}#merchantMode #mc-clientdetail .mcf-identity{align-self:start!important}#merchantMode #mc-clientdetail .mc-subback{background:white!important;color:#073b94!important;box-shadow:0 2px 9px #073b9418!important}#merchantMode #mc-clientdetail .mcf-actions{border:0!important;box-shadow:none!important;background:transparent!important}#merchantMode #mc-clientdetail .ps143-summary>div{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere} .ps145-infoicon{color:#073b94;display:inline-grid;place-items:center;flex:0 0 20px;font-size:16px}}</style><style id="ps146-onboarding-visual">
 #ps669GarageOverlay{padding: max(12px,env(safe-area-inset-top)) 20px max(12px,env(safe-area-inset-bottom))!important;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif!important;box-sizing:border-box!important}
 #ps669GarageOverlay .ps669-dialog{width:min(100%,390px)!important;box-sizing:border-box!important;padding:8px 0!important;overflow:auto!important;border-radius:0!important}
@@ -9447,5 +9445,30 @@ window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.de
 #ps669GarageOverlay .ps150-card .ps669-choice:first-child{margin-top:0!important;}
 #ps669GarageOverlay[data-step="0"] #ps145content{padding-bottom:0!important;}
 #ps669GarageOverlay .ps145-dots{margin-top:24px!important;}
+</style>
+<style id="ps151-onboarding-visual">
+#ps669GarageOverlay{align-items:safe center!important;padding: max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom))!important;overflow:auto!important}
+#ps669GarageOverlay .ps669-dialog{min-height:0!important;margin:auto!important;width:min(100%,390px)!important;background:#fff!important;border-radius:26px!important;padding:14px 14px 20px!important;box-shadow:0 10px 28px #073b9420!important;box-sizing:border-box!important;flex-shrink:0;}
+#ps669GarageOverlay .ps145-nav{margin:0 0 24px!important;padding:0!important;}
+#ps669GarageOverlay #ps145content{margin:0!important;padding:0!important;}
+#ps669GarageOverlay .ps149-head{padding:10px 4px 0!important;margin:0 0 24px!important;}
+#ps669GarageOverlay .ps145-symbol{width:clamp(110px,31vw,138px)!important;height:clamp(110px,31vw,138px)!important;margin:0 auto 20px!important;}
+#ps669GarageOverlay .ps149-head h2{margin-bottom:14px!important;}
+#ps669GarageOverlay .ps149-line{margin-bottom:16px!important;}
+#ps669GarageOverlay .ps150-card{background:transparent!important;box-shadow:none!important;border-radius:0!important;padding:0!important;}
+#ps669GarageOverlay .ps669-confirm{border-radius:11px!important;margin-top:24px!important;min-height:48px!important;}
+#ps669GarageOverlay[data-step="0"] .ps149-head{padding-top:24px!important;}
+#ps669GarageOverlay[data-step="0"] .ps145-dots{margin-bottom:24px!important;}
+@media(max-height:700px){#ps669GarageOverlay .ps145-nav{margin-bottom:16px!important}#ps669GarageOverlay .ps145-symbol{width:110px!important;height:110px!important;margin-bottom:14px!important}#ps669GarageOverlay .ps149-head{margin-bottom:18px!important}}
+</style>
+<style id="ps152-empty-appointment">
+#psFlipBack.ps-rdv-back .ps152-empty{flex:1;justify-content:space-evenly!important;gap:8px!important;padding:10px 5px!important;background:transparent;color:#fff;box-sizing:border-box}
+#psFlipBack.ps-rdv-back .ps152-empty strong{color:#fff;font-size:clamp(15px,4.2vw,20px);font-weight:850}
+#psFlipBack.ps-rdv-back .ps152-empty p{color:#fff;font-size:clamp(11px,3.2vw,15px)}
+#psFlipBack.ps-rdv-back .ps152-script{font-family:"Snell Roundhand","Segoe Script","Brush Script MT",cursive;font-size:clamp(17px,5vw,25px);font-style:italic;line-height:1.15;color:white;position:relative;padding-bottom:10px;white-space:normal}
+#psFlipBack.ps-rdv-back .ps152-script svg{position:absolute;bottom:0;right:5%;width:48%;height:10px}
+#psFlipBack.ps-rdv-back .ps152-empty .ps-rdv-no-contact{background:white;color:#07529b;border-radius:12px;padding:12px 6px;font-size:clamp(12px,3.5vw,16px)}
+#ps152-garage-dialog{width:min(88vw,380px);box-sizing:border-box;border:0;border-radius:22px;padding:22px;color:#073b94;background:white;box-shadow:0 12px 40px #0003;text-align:center}
+#ps152-garage-dialog::backdrop{background:#10213d80}#ps152-garage-dialog h2{font-size:20px;margin:0 0 8px}#ps152-garage-dialog p{color:#66748c;margin:0 0 18px}#ps152-garage-dialog a{display:flex;justify-content:space-between;align-items:center;padding:15px 12px;margin:10px 0;border-radius:12px;background:#edf4ff;color:#073b94;text-decoration:none;font-weight:750}#ps152-garage-dialog a span{font-size:12px}#ps152-garage-dialog button{border:0;background:#073b94;color:white;border-radius:10px;padding:12px;width:100%;margin-top:8px;font-weight:750}
 </style>
 </body></html>
