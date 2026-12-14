@@ -8076,7 +8076,7 @@ async function list(){
    form.removeAttribute('hidden');
    const parisDate=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Europe/Paris'}).format(d);
    $('psRdvDate').value=parisDate;$('psRdvTime').value=hour;$('psRdvDuration').value=String(Math.max(15,Math.round((new Date(r.fin)-d)/60000)||60));
-   $('psRdvGarage').value=r.garage_id;$('psRdvGarage').disabled=true;$('psRdvService').value=r.prestation||'';$('psRdvNote').value=r.note_interne||'';
+   $('psRdvGarage').value=r.garage_id;$('psRdvGarage').disabled=r.statut!=='confirme';$('psRdvService').value=r.prestation||'';$('psRdvNote').value=r.note_interne||'';
    $('psRdvSearch').value=names.get(r.client_id)||'';
    selected=r.client_id;
    const selectedEl=$('psRdvSelected');if(selectedEl){selectedEl.hidden=false;selectedEl.textContent=names.get(r.client_id)||'Client sélectionné'}
@@ -8088,8 +8088,8 @@ async function list(){
     if(!Number.isFinite(start.getTime())){message.textContent='Date invalide.';return}
     try{
      saveButton.disabled=true;
-     if($('psRdvGarage').value!==r.garage_id)throw Error('Le changement de garage n’est pas autorisé pendant la modification.');
-     await api(merchantToken,'rpc/ps_modifier_rendez_vous',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_rdv_id:r.id,p_debut:start.toISOString(),p_fin:new Date(start.getTime()+duration*60000).toISOString(),p_prestation:$('psRdvService').value.trim(),p_note_interne:$('psRdvNote').value})});
+     const garage=$('psRdvGarage').value;if(!garage)throw Error('Sélectionnez un garage.');
+     await api(merchantToken,r.statut==='confirme'?'rpc/ps_modifier_rendez_vous_complet':'rpc/ps_modifier_rendez_vous',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_rdv_id:r.id,...(r.statut==='confirme'?{p_garage_id:garage}:{}),p_debut:start.toISOString(),p_fin:new Date(start.getTime()+duration*60000).toISOString(),p_prestation:$('psRdvService').value.trim(),p_note_interne:$('psRdvNote').value})});
      message.textContent='Rendez-vous modifié.';saveButton.textContent='Enregistrer le rendez-vous';saveButton.onclick=save;$('psRdvGarage').disabled=false;form.hidden=true;await list();
     }catch(err){message.textContent='Modification impossible : '+err.message}finally{saveButton.disabled=false}
    };
@@ -8132,19 +8132,18 @@ function ics(r,g){
     'END:VEVENT','END:VCALENDAR'];
   const body=lines.join('\r\n')+'\r\n';
   const file=new File([body],'rendez-vous-point-s.ics',{type:'text/calendar'});
-  // Sur iPhone, le partage natif est plus fiable qu'un téléchargement Blob silencieux.
-  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
-    navigator.share({files:[file],title:'Rendez-vous Point S'}).catch(err=>{
-      if(err && err.name==='AbortError')return;
-      downloadIcs();
-    });
-  }else{downloadIcs();}
-  function downloadIcs(){
-    const url=URL.createObjectURL(file);
-    const a=document.createElement('a');a.href=url;a.download='rendez-vous-point-s.ics';
-    a.style.display='none';document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  const url=URL.createObjectURL(file);
+  const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(apple){
+    // Safari peut présenter le fichier iCalendar; sinon le partage permet de l'importer.
+    const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+  }else if(/Android/i.test(navigator.userAgent)){
+    const params=new URLSearchParams({action:'TEMPLATE',text:'Rendez-vous Point S - '+(r.prestation||'Entretien automobile'),dates:fmt(start)+'/'+fmt(end),location:g,details:r.prestation||''});
+    window.open('https://calendar.google.com/calendar/render?'+params.toString(),'_blank','noopener');
+  }else{
+    const a=document.createElement('a');a.href=url;a.download='rendez-vous-point-s.ics';document.body.appendChild(a);a.click();a.remove();
   }
+  setTimeout(()=>URL.revokeObjectURL(url),120000);
 }
 function clientGarageLabel(){
   // Source de vérité du choix client déjà utilisée par l'en-tête de l'application.
@@ -9545,25 +9544,25 @@ window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.de
 
 <style id="ps161-reference-card">
 #psFlipBack:has(.ps161-booked){background:#0d3988!important;container-type:inline-size;}
-#psFlipBack .ps161-booked{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;flex:1;width:100%;min-height:0;box-sizing:border-box;color:#fff;text-align:left;padding:0;gap:8px;font-family:inherit;}
+#psFlipBack .ps161-booked{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;flex:1;width:100%;min-height:0;box-sizing:border-box;color:#fff;text-align:left;padding:0;gap:4px;font-family:inherit;}
 #psFlipBack .ps161-watermark{position:absolute;z-index:-1;right:-12%;bottom:0;width:48%;opacity:.055;pointer-events:none;}
 #psFlipBack .ps161-head{display:flex;justify-content:space-between;align-items:flex-start;gap:5px;flex:none;}
-#psFlipBack .ps161-title{text-transform:uppercase;letter-spacing:.18em;font-weight:400;font-size:clamp(8px,2.65cqw,22px);line-height:1.2;color:white;}
+#psFlipBack .ps161-title{text-transform:uppercase;letter-spacing:.10em;font-weight:400;font-size:clamp(10px,3.05cqw,25px);line-height:1.2;color:white;}
 #psFlipBack .ps161-title:after{content:"";display:block;background:#39c900;width:28%;height:3px;border-radius:4px;margin-top:4px;}
-#psFlipBack .ps161-confirm{white-space:nowrap;background:#39c900;color:white;border-radius:999px;font-weight:750;font-size:clamp(8px,2.35cqw,18px);padding:3px 7px;line-height:1.2;}
+#psFlipBack .ps161-confirm{white-space:nowrap;background:#39c900;color:white;border-radius:999px;font-weight:750;font-size:clamp(9px,2.6cqw,20px);padding:3px 7px;line-height:1.2;}
 #psFlipBack .ps161-main{display:grid;grid-template-columns:39% minmax(0,1fr);align-items:stretch;min-height:0;gap:0;}
 #psFlipBack .ps161-garage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-right:2px solid white;padding-right:8px;min-width:0;}
-#psFlipBack .ps161-garage img{width:72%;max-height:100px;object-fit:contain;display:block;}
-#psFlipBack .ps161-garage strong{text-transform:uppercase;letter-spacing:.12em;font-size:clamp(11px,4.1cqw,32px);line-height:1.1;text-align:center;overflow-wrap:anywhere;}
+#psFlipBack .ps161-garage img{width:72%;max-height:82px;object-fit:contain;display:block;}
+#psFlipBack .ps161-garage strong{text-transform:uppercase;letter-spacing:.12em;font-size:clamp(13px,4.7cqw,37px);line-height:1.1;text-align:center;overflow-wrap:anywhere;}
 #psFlipBack .ps161-details{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding-left:9px;min-width:0;}
-#psFlipBack .ps161-date{font-size:clamp(9px,3.3cqw,27px);text-transform:uppercase;letter-spacing:.06em;font-weight:750;text-align:center;line-height:1.15;}
+#psFlipBack .ps161-date{font-size:clamp(11px,3.95cqw,32px);text-transform:uppercase;letter-spacing:.06em;font-weight:750;text-align:center;line-height:1.15;}
 #psFlipBack .ps161-date b{color:#39c900;}
-#psFlipBack .ps161-hour{font-size:clamp(35px,14cqw,110px);font-weight:850;line-height:1.05;white-space:nowrap;letter-spacing:.025em;}
-#psFlipBack.ps-rdv-back .ps161-booked .ps161-calendar{display:flex!important;align-items:center;justify-content:center;gap:4px;background:white!important;color:#0d3988!important;border:0!important;border-radius:999px!important;padding:4px 5px!important;width:95%;min-height:0!important;margin:0!important;font-size:clamp(8px,2.55cqw,20px)!important;font-weight:750;line-height:1.15;box-shadow:none!important;}
+#psFlipBack .ps161-hour{font-size:clamp(37px,14.7cqw,116px);font-weight:850;line-height:1.05;white-space:nowrap;letter-spacing:.025em;}
+#psFlipBack.ps-rdv-back .ps161-booked .ps161-calendar{display:flex!important;align-items:center;justify-content:center;gap:4px;background:white!important;color:#0d3988!important;border:0!important;border-radius:999px!important;padding:4px 5px!important;width:95%;min-height:0!important;margin:0!important;font-size:clamp(10px,3.05cqw,24px)!important;font-weight:750;line-height:1.15;box-shadow:none!important;}
 #psFlipBack .ps161-calendar svg{width:clamp(12px,3.4cqw,24px)!important;height:clamp(12px,3.4cqw,24px)!important;flex:none;}
 #psFlipBack .ps161-service{flex:none;min-width:0;}
 #psFlipBack .ps161-service .ps161-title{display:inline-block;}
-#psFlipBack .ps161-description{font-weight:750;font-size:clamp(12px,3.65cqw,29px);line-height:1.15;margin-top:5px;overflow-wrap:anywhere;max-height:2.3em;overflow:auto;}
+#psFlipBack .ps161-description{font-weight:750;font-size:clamp(14px,4.2cqw,34px);line-height:1.15;margin-top:5px;overflow-wrap:anywhere;max-height:2.3em;overflow:auto;}
 </style>
-<!-- V6.162 TEST -->
+<!-- V6.163 TEST -->
 </body></html>
