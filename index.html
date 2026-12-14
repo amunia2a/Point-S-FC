@@ -6960,19 +6960,33 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(!r.ok)return;const blob=await r.blob();if(avatarURL)URL.revokeObjectURL(avatarURL);avatarURL=URL.createObjectURL(blob);avatar(avatarURL);
  }catch(e){console.warn('Photo de profil non disponible',e);}}
  async function uploadAvatar(file){if(!file||!token||!uid)return;
-  if(!file.type.startsWith('image/')){status('Sélectionne une image.');return;}
+  if(!file.type.startsWith('image/')){status('Sélectionnez une image.');return;}
   if(file.size>12*1024*1024){status('Photo trop volumineuse (12 Mo maximum).');return;}
-  status('Enregistrement de la photo…');
-  try{
-   const image=await createImageBitmap(file);const canvas=document.createElement('canvas');canvas.width=320;canvas.height=320;
-   const ctx=canvas.getContext('2d');const side=Math.min(image.width,image.height);
-   ctx.drawImage(image,(image.width-side)/2,(image.height-side)/2,side,side,0,0,320,320);
-   image.close?.();const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.85));
-   if(!blob)throw Error('Conversion impossible');
-   const r=await fetch(BASE+'/storage/v1/object/'+BUCKET+'/'+uid+'/avatar.jpg',{method:'POST',headers:{...headers(),'Content-Type':'image/jpeg','x-upsert':'true'},body:blob});
-   if(!r.ok)throw Error('Stockage non configuré ou accès refusé ('+r.status+')');
-   await getAvatar();status('Photo enregistrée.');
-  }catch(e){status('Enregistrement impossible : '+e.message);}
+  const t=token,u=uid,serial=request,root=document.getElementById('psMyProfileDialog');
+  const valid=()=>authorized&&token===t&&uid===u&&request===serial&&root?.isConnected;
+  let image;
+  try{image=await createImageBitmap(file);if(!valid()){image.close();return;}
+   const panel=document.createElement('div');panel.className='ps168-crop-mask';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Recadrer ma photo');
+   panel.innerHTML='<section class="ps168-crop-card"><h2>Recadrer ma photo</h2><p>Déplacez la photo pour centrer votre visage.</p><canvas width="320" height="320" aria-label="Aperçu circulaire de votre photo"></canvas><label>Zoom <input type="range" min="1" max="4" step="0.01" value="1"></label><div class="ps168-crop-actions"><button type="button">Annuler</button><button type="button">Enregistrer</button></div><div role="status" aria-live="polite"></div></section>';
+   root.appendChild(panel);const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d'),slider=panel.querySelector('input'),[cancel,save]=panel.querySelectorAll('button'),msg=panel.querySelector('[role=status]');
+   let x=0,y=0,z=1,drag=null,busy=false,closed=false;
+   const base=320/Math.min(image.width,image.height);
+   function draw(){const w=image.width*base*z,h=image.height*base*z;x=Math.max(-(w-320)/2,Math.min((w-320)/2,x));y=Math.max(-(h-320)/2,Math.min((h-320)/2,y));ctx.clearRect(0,0,320,320);ctx.fillStyle='#fff';ctx.fillRect(0,0,320,320);ctx.drawImage(image,(320-w)/2+x,(320-h)/2+y,w,h);}
+   function dismiss(){if(closed)return;closed=true;observer.disconnect();image.close();panel.remove();}
+   const observer=new MutationObserver(()=>{if(!valid())dismiss();});observer.observe(document.body,{childList:true,subtree:true});
+   slider.oninput=()=>{z=Number(slider.value);draw();};
+   canvas.onpointerdown=e=>{if(busy||drag)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);};
+   canvas.onpointermove=e=>{if(!drag||drag.id!==e.pointerId||busy)return;const k=320/canvas.getBoundingClientRect().width;x+=(e.clientX-drag.x)*k;y+=(e.clientY-drag.y)*k;drag.x=e.clientX;drag.y=e.clientY;draw();};
+   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{drag=null;};
+   cancel.onclick=()=>{if(!busy)dismiss();};
+   save.onclick=async()=>{if(busy||!valid())return;busy=true;save.disabled=cancel.disabled=slider.disabled=true;msg.textContent='Enregistrement…';try{
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.85));if(!blob)throw Error('Conversion impossible');if(!valid())return;
+    const r=await fetch(BASE+'/storage/v1/object/'+BUCKET+'/'+u+'/avatar.jpg',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+t,'Content-Type':'image/jpeg','x-upsert':'true'},body:blob});
+    if(!r.ok)throw Error('Stockage non configuré ou accès refusé ('+r.status+')');if(!valid())return;
+    dismiss();await getAvatar();if(valid())status('Photo enregistrée.');
+   }catch(e){if(!closed){msg.textContent='Enregistrement impossible : '+e.message;busy=false;save.disabled=cancel.disabled=slider.disabled=false;}}};
+   draw();cancel.focus();
+  }catch(e){image?.close();if(valid())status('Photo impossible à ouvrir : '+e.message);}
  }
  window.addEventListener('ps148-birth-saved',e=>{if(authorized&&profile&&profile.id===e.detail?.id)profile.date_naissance=e.detail.date;});
  window.psOpenMyProfile=async function(){if(!authorized||!profile)return;const t=token;const current=request;try{const r=await fetch(BASE+'/rest/v1/clients?select=id,date_naissance&id=eq.'+encodeURIComponent(profile.id),{headers:headers(),cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const rows=await r.json();if(t!==token||current!==request)return;if(rows.length!==1)throw Error('Profil inaccessible');profile.date_naissance=rows[0].date_naissance;}catch(e){if(t!==token||current!==request)return;console.warn('Date de naissance non actualisée',e);return alert('Impossible de vérifier votre profil. Réessayez.');}close();const p=profile;
@@ -9580,7 +9594,7 @@ window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.de
 #psFlipBack .ps161-service .ps161-title{display:inline-block;}
 #psFlipBack .ps161-description{font-weight:750;font-size:clamp(14px,4.8cqw,38px);line-height:1.15;margin-top:5px;overflow-wrap:anywhere;max-height:2.3em;overflow:auto;}
 </style>
-<!-- V6.167 TEST -->
+<!-- V6.168 TEST -->
 <style id="ps165-gauge">#progressPage .gauge-visual{aspect-ratio:560/360!important;margin:12px auto 0}#progressPage .gauge-value{top:48%!important}#progressPage .gauge-label{font-size:clamp(11px,3.2vw,17px);transform:translate(-50%,-50%)}#progressPage .gauge-scale-final{margin-top:-12px}</style><style id="ps167-harmony">
 #progressPage,#progressPage :is(h1,h2,button,strong,small,span,p,.gauge-value,.gauge-label,.gauge-scale-final,div){font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,-apple-system,sans-serif!important}
 #progressPage .gauge-value,#progressPage .gauge-value *{font-weight:950!important;letter-spacing:-.035em!important}
@@ -9592,4 +9606,5 @@ window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.de
 #psFlipBack.ps-rdv-back .ps161-booked .ps161-calendar.ps167-saved{background:#dcf5df!important;color:#26783b!important}
 .ps167-confirm-dialog{border:0;border-radius:18px;padding:20px;max-width:85vw;color:#073b94;font:700 16px ui-rounded,system-ui,sans-serif;text-align:center;z-index:2147483647}.ps167-confirm-dialog::backdrop{background:#0005}.ps167-confirm-dialog button{display:block;width:100%;margin-top:10px;padding:12px;border:0;border-radius:9px;background:#073b94;color:white;font:inherit}.ps167-confirm-dialog button[data-no]{background:#edf3fa;color:#073b94}
 </style>
+<style id="ps168-avatar-crop">.ps168-crop-mask{position:fixed;inset:0;z-index:2147483647;background:#142b50aa;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box}.ps168-crop-card{background:white;color:#214984;border-radius:24px;padding:22px;width:min(100%,390px);max-height:90dvh;overflow:auto;box-sizing:border-box;text-align:center}.ps168-crop-card h2{margin:0 0 8px;font-size:23px}.ps168-crop-card p{font-size:14px;margin:0 0 16px}.ps168-crop-card canvas{display:block;width:min(100%,260px);height:auto;aspect-ratio:1;border-radius:50%;margin:0 auto 18px;touch-action:none;cursor:grab;outline:3px solid #dce8f6}.ps168-crop-card label{display:flex;align-items:center;gap:12px;font-weight:700}.ps168-crop-card input{flex:1;min-width:0;accent-color:#24569a}.ps168-crop-actions{display:flex;gap:10px;margin-top:20px}.ps168-crop-actions button{flex:1;padding:12px 8px;border:0;border-radius:12px;background:#24569a;color:white;font:inherit;font-weight:700}.ps168-crop-actions button:first-child{background:#edf3fa;color:#24569a}.ps168-crop-card [role=status]{font-size:13px;margin-top:10px}</style>
 </body></html>
