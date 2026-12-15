@@ -9405,12 +9405,20 @@ function mountNotes(id,t,c,vs,initialNote,valid,onSaved){
  const alive=()=>valid()&&nf.isConnected&&noteForm===nf;
  const authorCache=new Map();
  async function author(uid){if(!uid)return '';if(authorCache.has(uid))return authorCache.get(uid);let name='';try{const rows=await req(t,'profils_commercants?select=prenom&auth_user_id=eq.'+encodeURIComponent(uid));name=rows?.[0]?.prenom||'';}catch(_){}authorCache.set(uid,name);return name;}
- let historyRun=0;
+ let historyRun=0,editingCancel=null;
  async function history(){const seq=++historyRun;if(!alive())return;area.textContent='Chargement…';try{
   const rows=await rpc(t,'ps_historique_notes_client',{p_client_id:id});if(!alive()||seq!==historyRun)return;if(!Array.isArray(rows))throw Error('Historique indisponible');
-  if(!rows.length){area.textContent='Aucune note enregistrée.';return;}
+  if(!rows.length){area.textContent='Aucune note enregistrée.';return;}onSaved(rows[0].note);summary(c,vs,rows[0].note);
   const entries=await Promise.all(rows.map(async r=>({r,name:await author(r.modifie_par)})));if(!alive()||seq!==historyRun)return;
-  area.replaceChildren(...entries.map(({r,name})=>{const card=document.createElement('article');card.className='ps170-note-entry';const symbol=document.createElement('span');symbol.className='ps170-note-entry-icon';symbol.setAttribute('aria-hidden','true');symbol.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>';const body=document.createElement('div'),text=document.createElement('p'),meta=document.createElement('small');text.textContent=r.note;const date=new Date(r.created_at);meta.textContent=[name,Number.isFinite(date.getTime())?date.toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):''].filter(Boolean).join(' · ');body.append(text,meta);card.append(symbol,body);return card;}));
+  area.replaceChildren(...entries.map(({r,name})=>{const card=document.createElement('article');card.className='ps170-note-entry';const symbol=document.createElement('span');symbol.className='ps170-note-entry-icon';symbol.setAttribute('aria-hidden','true');symbol.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>';const body=document.createElement('div'),text=document.createElement('p'),meta=document.createElement('small');text.textContent=r.note;const date=new Date(r.created_at);meta.textContent=[name,Number.isFinite(date.getTime())?date.toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):''].filter(Boolean).join(' · ');body.append(text,meta);card.append(symbol,body);
+ const edit=document.createElement('button');edit.type='button';edit.className='ps171-edit-note';edit.title='Modifier la note';edit.setAttribute('aria-label','Modifier la note');edit.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';card.append(edit);
+ edit.onclick=()=>{if(!alive()||editingCancel)return;if(submit.disabled)return;input.disabled=true;submit.disabled=true;edit.hidden=true;text.hidden=true;
+ const editBox=document.createElement('div');editBox.className='ps171-note-editor';const field=document.createElement('textarea');field.value=r.note;field.maxLength=10000;field.setAttribute('aria-label','Modifier la note');
+ const controls=document.createElement('div');controls.className='ps171-edit-controls';const cancel=document.createElement('button'),save=document.createElement('button'),feedback=document.createElement('span');cancel.type=save.type='button';cancel.textContent='Annuler';save.textContent='Enregistrer';save.className='ps171-save-edit';feedback.setAttribute('role','status');controls.append(feedback,cancel,save);editBox.append(field,controls);body.insertBefore(editBox,meta);
+ function close(){editBox.remove();edit.hidden=false;text.hidden=false;editingCancel=null;if(alive()){submit.disabled=false;input.disabled=false;}}
+ editingCancel=close;cancel.onclick=close;field.focus();
+ save.onclick=async()=>{if(!alive()||save.disabled)return;const value=field.value.trim();if(!value){feedback.textContent='La note ne peut pas être vide.';return;}if(value===r.note){close();return;}save.disabled=cancel.disabled=field.disabled=true;feedback.textContent='Enregistrement…';try{await rpc(t,'ps_modifier_note_client',{p_client_id:id,p_note_id:r.id,p_note:value});if(!alive())return;close();status.textContent='Note modifiée.';await history();}catch(err){if(alive()){feedback.textContent='Échec : '+err.message;save.disabled=cancel.disabled=field.disabled=false;}}};
+ };return card;}));
  }catch(e){if(alive()&&seq===historyRun)area.textContent='Historique indisponible : '+e.message;}}
  nf.onsubmit=async e=>{e.preventDefault();if(!alive()||submit.disabled)return;const value=input.value.trim();if(!value)return;submit.disabled=true;input.disabled=true;status.textContent='Enregistrement…';try{await rpc(t,'ps_enregistrer_note_client',{p_client_id:id,p_note:value});if(!alive())return;input.value='';onSaved(value);summary(c,vs,value);status.textContent='Note enregistrée.';await history();}catch(err){if(alive())status.textContent='Échec : '+err.message;}finally{if(alive()){submit.disabled=false;input.disabled=false;}}};
  history();
@@ -9622,7 +9630,7 @@ window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.de
 #psFlipBack .ps161-service .ps161-title{display:inline-block;}
 #psFlipBack .ps161-description{font-weight:750;font-size:clamp(14px,4.8cqw,38px);line-height:1.15;margin-top:5px;overflow-wrap:anywhere;max-height:2.3em;overflow:auto;}
 </style>
-<!-- V6.170 TEST -->
+<!-- V6.171 TEST -->
 <style id="ps165-gauge">#progressPage .gauge-visual{aspect-ratio:560/360!important;margin:12px auto 0}#progressPage .gauge-value{top:48%!important}#progressPage .gauge-label{font-size:clamp(11px,3.2vw,17px);transform:translate(-50%,-50%)}#progressPage .gauge-scale-final{margin-top:-12px}</style><style id="ps167-harmony">
 #progressPage,#progressPage :is(h1,h2,button,strong,small,span,p,.gauge-value,.gauge-label,.gauge-scale-final,div){font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,-apple-system,sans-serif!important}
 #progressPage .gauge-value,#progressPage .gauge-value *{font-weight:950!important;letter-spacing:-.035em!important}
@@ -9705,5 +9713,21 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #merchantMode #mc-clientdetail .ps170-note-entry small{color:#64748b;font-size:11px;}
 }
 @media(max-width:959px){#merchantMode #mc-clientdetail .ps170-note-tab,#merchantMode #mc-clientdetail .ps170-created-notes,#merchantMode #mc-clientdetail .ps170-notes{display:none!important;}}
+</style>
+
+<style id="ps171-notes-edit">
+@media(min-width:960px){
+#merchantMode #mc-clientdetail .ps170-note-entry>div{flex:1;min-width:0;}
+#merchantMode #mc-clientdetail .ps170-note-entry .ps171-edit-note{align-self:center;flex:none;width:34px;height:34px;display:grid;place-items:center;background:transparent;border:0;border-radius:8px;color:#073b94;cursor:pointer;padding:6px;}
+#merchantMode #mc-clientdetail .ps170-note-entry .ps171-edit-note:hover{background:#e7f0fc;}
+#merchantMode #mc-clientdetail .ps170-note-entry .ps171-edit-note[hidden]{display:none!important;}
+#merchantMode #mc-clientdetail .ps171-edit-note svg{width:19px;height:19px;}
+#merchantMode #mc-clientdetail .ps171-note-editor textarea{box-sizing:border-box;width:100%;min-height:72px;resize:vertical;border:1px solid #b8cfea;border-radius:10px;padding:10px;background:white;color:#073b94;font:inherit;}
+#merchantMode #mc-clientdetail .ps171-edit-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:8px 0;}
+#merchantMode #mc-clientdetail .ps171-edit-controls span{flex:1;color:#073b94;font-size:12px;}
+#merchantMode #mc-clientdetail .ps171-edit-controls button{border:1px solid #c8d9ee;background:white;color:#073b94;border-radius:8px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer;}
+#merchantMode #mc-clientdetail .ps171-edit-controls .ps171-save-edit{background:#073b94;color:white;border-color:#073b94;}
+#merchantMode #mc-clientdetail .ps171-edit-controls button:disabled{opacity:.5;cursor:default;}
+}
 </style>
 </body></html>
