@@ -9408,14 +9408,21 @@ function mountNotes(id,t,c,vs,initialNote,valid,onSaved){
  let historyRun=0,editingCancel=null;
  async function history(){const seq=++historyRun;if(!alive())return;area.textContent='Chargement…';try{
   const rows=await rpc(t,'ps_historique_notes_client',{p_client_id:id});if(!alive()||seq!==historyRun)return;if(!Array.isArray(rows))throw Error('Historique indisponible');
-  if(!rows.length){area.textContent='Aucune note enregistrée.';return;}onSaved(rows[0].note);summary(c,vs,rows[0].note);
+  if(!rows.length){onSaved('');summary(c,vs,'');area.textContent='Aucune note enregistrée.';return;}onSaved(rows[0].note);summary(c,vs,rows[0].note);
   const entries=await Promise.all(rows.map(async r=>({r,name:await author(r.modifie_par)})));if(!alive()||seq!==historyRun)return;
   area.replaceChildren(...entries.map(({r,name})=>{const card=document.createElement('article');card.className='ps170-note-entry';const symbol=document.createElement('span');symbol.className='ps170-note-entry-icon';symbol.setAttribute('aria-hidden','true');symbol.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>';const body=document.createElement('div'),text=document.createElement('p'),meta=document.createElement('small');text.textContent=r.note;const date=new Date(r.created_at);meta.textContent=[name,Number.isFinite(date.getTime())?date.toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):''].filter(Boolean).join(' · ');body.append(text,meta);card.append(symbol,body);
  const edit=document.createElement('button');edit.type='button';edit.className='ps171-edit-note';edit.title='Modifier la note';edit.setAttribute('aria-label','Modifier la note');edit.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';card.append(edit);
- edit.onclick=()=>{if(!alive()||editingCancel)return;if(submit.disabled)return;input.disabled=true;submit.disabled=true;edit.hidden=true;text.hidden=true;
+ const remove=document.createElement('button');remove.type='button';remove.className='ps172-delete-note';remove.title='Supprimer la note';remove.setAttribute('aria-label','Supprimer la note');remove.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M5 6l1 14h12l1-14M10 10v6m4-6v6"/></svg>';card.append(remove);
+ remove.onclick=()=>{if(!alive()||editingCancel||submit.disabled)return;input.disabled=true;submit.disabled=true;edit.hidden=true;remove.hidden=true;
+ const confirmBox=document.createElement('div');confirmBox.className='ps172-delete-confirm';const prompt=document.createElement('span');prompt.textContent='Supprimer cette note ?';const cancel=document.createElement('button'),confirm=document.createElement('button');cancel.type=confirm.type='button';cancel.textContent='Annuler';confirm.textContent='Supprimer';confirm.className='ps172-confirm-delete';confirmBox.append(prompt,cancel,confirm);body.append(confirmBox);
+ function closeDelete(){confirmBox.remove();edit.hidden=false;remove.hidden=false;editingCancel=null;if(alive()){submit.disabled=false;input.disabled=false;}}
+ editingCancel=closeDelete;cancel.onclick=closeDelete;cancel.focus();
+ confirm.onclick=async()=>{if(!alive()||confirm.disabled)return;confirm.disabled=cancel.disabled=true;prompt.textContent='Suppression…';try{await rpc(t,'ps_supprimer_note_client',{p_client_id:id,p_note_id:r.id});if(!alive())return;closeDelete();status.textContent='Note supprimée.';await history();}catch(err){if(alive()){prompt.textContent='Échec : '+err.message;confirm.disabled=cancel.disabled=false;}}};
+ };
+ edit.onclick=()=>{if(!alive()||editingCancel)return;if(submit.disabled)return;input.disabled=true;submit.disabled=true;edit.hidden=true;remove.hidden=true;text.hidden=true;
  const editBox=document.createElement('div');editBox.className='ps171-note-editor';const field=document.createElement('textarea');field.value=r.note;field.maxLength=10000;field.setAttribute('aria-label','Modifier la note');
  const controls=document.createElement('div');controls.className='ps171-edit-controls';const cancel=document.createElement('button'),save=document.createElement('button'),feedback=document.createElement('span');cancel.type=save.type='button';cancel.textContent='Annuler';save.textContent='Enregistrer';save.className='ps171-save-edit';feedback.setAttribute('role','status');controls.append(feedback,cancel,save);editBox.append(field,controls);body.insertBefore(editBox,meta);
- function close(){editBox.remove();edit.hidden=false;text.hidden=false;editingCancel=null;if(alive()){submit.disabled=false;input.disabled=false;}}
+ function close(){editBox.remove();edit.hidden=false;remove.hidden=false;text.hidden=false;editingCancel=null;if(alive()){submit.disabled=false;input.disabled=false;}}
  editingCancel=close;cancel.onclick=close;field.focus();
  save.onclick=async()=>{if(!alive()||save.disabled)return;const value=field.value.trim();if(!value){feedback.textContent='La note ne peut pas être vide.';return;}if(value===r.note){close();return;}save.disabled=cancel.disabled=field.disabled=true;feedback.textContent='Enregistrement…';try{await rpc(t,'ps_modifier_note_client',{p_client_id:id,p_note_id:r.id,p_note:value});if(!alive())return;close();status.textContent='Note modifiée.';await history();}catch(err){if(alive()){feedback.textContent='Échec : '+err.message;save.disabled=cancel.disabled=field.disabled=false;}}};
  };return card;}));
@@ -9630,7 +9637,7 @@ window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.de
 #psFlipBack .ps161-service .ps161-title{display:inline-block;}
 #psFlipBack .ps161-description{font-weight:750;font-size:clamp(14px,4.8cqw,38px);line-height:1.15;margin-top:5px;overflow-wrap:anywhere;max-height:2.3em;overflow:auto;}
 </style>
-<!-- V6.171 TEST -->
+<!-- V6.172 TEST -->
 <style id="ps165-gauge">#progressPage .gauge-visual{aspect-ratio:560/360!important;margin:12px auto 0}#progressPage .gauge-value{top:48%!important}#progressPage .gauge-label{font-size:clamp(11px,3.2vw,17px);transform:translate(-50%,-50%)}#progressPage .gauge-scale-final{margin-top:-12px}</style><style id="ps167-harmony">
 #progressPage,#progressPage :is(h1,h2,button,strong,small,span,p,.gauge-value,.gauge-label,.gauge-scale-final,div){font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,-apple-system,sans-serif!important}
 #progressPage .gauge-value,#progressPage .gauge-value *{font-weight:950!important;letter-spacing:-.035em!important}
@@ -9728,6 +9735,20 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #merchantMode #mc-clientdetail .ps171-edit-controls button{border:1px solid #c8d9ee;background:white;color:#073b94;border-radius:8px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer;}
 #merchantMode #mc-clientdetail .ps171-edit-controls .ps171-save-edit{background:#073b94;color:white;border-color:#073b94;}
 #merchantMode #mc-clientdetail .ps171-edit-controls button:disabled{opacity:.5;cursor:default;}
+}
+</style>
+
+<style id="ps172-notes-delete">
+@media(min-width:960px){
+#merchantMode #mc-clientdetail .ps170-note-entry .ps172-delete-note{align-self:center;flex:none;width:34px;height:34px;display:grid;place-items:center;background:transparent;border:0;border-radius:8px;color:#b42318;cursor:pointer;padding:6px;}
+#merchantMode #mc-clientdetail .ps170-note-entry .ps172-delete-note:hover{background:#fce9e7;}
+#merchantMode #mc-clientdetail .ps170-note-entry .ps172-delete-note[hidden]{display:none!important;}
+#merchantMode #mc-clientdetail .ps172-delete-note svg{width:19px;height:19px;}
+#merchantMode #mc-clientdetail .ps172-delete-confirm{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:9px;padding-top:8px;border-top:1px solid #efd6d2;}
+#merchantMode #mc-clientdetail .ps172-delete-confirm span{flex:1;color:#b42318;font-size:13px;}
+#merchantMode #mc-clientdetail .ps172-delete-confirm button{border:1px solid #d5dce7;background:#fff;color:#073b94;border-radius:8px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer;}
+#merchantMode #mc-clientdetail .ps172-delete-confirm .ps172-confirm-delete{background:#b42318;color:#fff;border-color:#b42318;}
+#merchantMode #mc-clientdetail .ps172-delete-confirm button:disabled{opacity:.5;cursor:default;}
 }
 </style>
 </body></html>
