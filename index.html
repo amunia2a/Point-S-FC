@@ -8057,7 +8057,345 @@ async function rights177(t){
  const staff=await api(t,'equipe_garage?select=garage_id,garages!inner(actif)&garages.actif=eq.true&role=eq.responsable&auth_user_id=eq.'+encodeURIComponent(id));
  return staff.map(x=>x.garage_id)}catch{return []}
 }
+
+const pit179=(()=>{
+const tz='Europe/Paris',pad=n=>String(n).padStart(2,'0'),D=k=>new Date(k+'T12:00Z'),iso=d=>d.toISOString().slice(0,10),add=(k,n)=>iso(new Date(+D(k)+86400000*n)),monday=k=>add(k,-((D(k).getUTCDay()+6)%7));
+const fmt=(locale,opts)=>new Intl.DateTimeFormat(locale,{timeZone:tz,...opts}),df=fmt('sv-SE',{year:'numeric',month:'2-digit',day:'2-digit'}),tf=fmt('fr-FR',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const day=v=>df.format(new Date(v)),today=()=>day(Date.now()),hour=v=>tf.format(new Date(v)),mins=v=>+hour(v).slice(0,2)*60 + +hour(v).slice(-2),clock=m=>pad(Math.floor(m/60))+':'+pad(m%60),fr=(k,o={day:'numeric',month:'long'})=>D(k).toLocaleDateString('fr-FR',{timeZone:tz,...o});
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(),E=s=>esc(String(s??'')),name=c=>[c?.prenom,c?.nom].filter(Boolean).join(' ')||'Client',car=v=>[v?.marque,v?.modele,v?.immatriculation].filter(Boolean).join(' · ');
+const holidays=y=>{let a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-Math.floor(b/4)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,p=h+l-7*Math.floor((a+11*h+22*l)/451)+114,e=iso(new Date(Date.UTC(y,Math.floor(p/31)-1,p%31+1)));return {[add(e,1)]:'Lundi de Pâques',[add(e,39)]:'Ascension',[add(e,50)]:'Pentecôte','01-01':'Jour de l’an','05-01':'Fête du Travail','05-08':'Victoire 1945','07-14':'Fête nationale','08-15':'Assomption','11-01':'Toussaint','11-11':'Armistice','12-25':'Noël'}};
+const glyph={new:'M4 5h16v8M4 5v15h9M8 3v5m8-5v5M4 10h16m-2 5v7m-3.5-3.5h7',sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',week:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h1m3 0h1m3 0h1M8 17h1m3 0h1',time:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',car:'M3 17v-6l3-6h12l3 6v6H3zm0-6h18M6 14h2m8 0h2M5 17v3m14-3v3',check:'M4 12l5 5L20 6',tool:'M14 6a5 5 0 0 0-5 6l-6 6 3 3 6-6a5 5 0 0 0 6-6l-3 3-3-3z',circle:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0'};
+const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyph[k]||glyph.circle}"/></svg>`;
+let root,dlg,epoch=0,g='',city='',gs=[],admin=false,anchor=today(),mode='3',filter='all',query='',phone=false,rows=[],immo=[],notes=[],blocks=[],statuses=[],people={},vehicles={},authors={},busy=false,drag=null,range,loading=false,stamp='',authEpoch=0;
+const Q=s=>root.querySelector(s),btn=(a,t,id='',cls='')=>`<button type="button" class="${cls}" data-a="${a}" data-id="${E(id)}">${t}</button>`;
+function period(){
+ let first=mode==='week'?monday(anchor):mode==='month'?monday(anchor.slice(0,8)+'01'):mode==='3'?add(anchor,-1):anchor;
+ let count=({week:7,month:42,'3':3,day:1,list:31})[mode];
+ return {first,end:add(first,count),days:Array.from({length:count},(_,i)=>add(first,i))}
+}
+function reset(){epoch++;authEpoch++;g=city=stamp=query='';phone=busy=loading=false;mode='3';filter='all';anchor=today();dlg?.close();root?.remove();root=dlg=null;people={};vehicles={};authors={};gs=[];rows=[];immo=[];blocks=[];notes=[];statuses=[];admin=false;drag=null}
+const active=()=>pc177()&&merchantToken&&$('mc-appointments')?.classList.contains('active');
+function mountPit(){
+ if(root?.isConnected)return;
+ root=document.createElement('section');root.id='pit179';$('mc-appointments').prepend(root);
+ root.innerHTML='<div id="pitArea"></div><dialog aria-label="Planning atelier"></dialog>';dlg=Q('dialog');
+ root.onclick=click;dlg.oncancel=e=>{if(busy)e.preventDefault()};root.ondragstart=startDrag;root.ondragend=()=>{drag=null};root.ondragover=e=>{if(drag&&e.target.closest('[data-day],.immobox'))e.preventDefault()};root.ondrop=drop;root.onpointerdown=selectRange;
+}
+async function pages(t,path){
+ const out=[];for(let i=0;;i+=400){const chunk=await api(t,path+'&limit=400&offset='+i);out.push(...chunk);if(chunk.length<400)return out}
+}
+async function byIds(t,table,fields,ids,key='id'){
+ const arr=[...new Set(ids.filter(Boolean))],out={};
+ for(let i=0;i<arr.length;i+=75){const data=await api(t,table+'?select='+fields+'&'+key+'=in.('+arr.slice(i,i+75).join(',')+')');for(let x of data)out[x[key]]=x}
+ return out
+}
+async function load(soft=false){
+ if(!active()||soft&&(loading||busy||drag||dlg?.open||root?.contains(document.activeElement)&&document.activeElement.tagName==='INPUT'))return;
+ mountPit();const n=++epoch,t=merchantToken,place=currentGarage(),valid=()=>n===epoch&&t===merchantToken&&place===currentGarage();
+ loading=true;
+ if(city!==place){dlg.close();g='';query='';filter='all';city=place;stamp='';admin=false;drag=null}
+ if(!soft)Q('#pitArea').innerHTML='<p class="wait">Chargement du planning…</p>';
+ try{
+ const garages=await api(t,'garages?select=id,nom,ville&actif=eq.true&order=ville');
+ if(!valid())return;
+ gs=garages.filter(x=>['ajaccio','alata'].includes(norm(x.ville)));
+ const garage=gs.find(x=>norm(x.ville)===norm(place));if(!garage)throw Error('Sélectionnez un garage autorisé.');
+ g=garage.id;
+ const R=period(),td=today(),wk=monday(td),from=[R.first,wk].sort()[0],to=[R.end,add(wk,7)].sort()[1];
+ const limits=(lo,hi)=>'&debut=lt.'+paris177(hi,'00:00').toISOString()+'&fin=gt.'+paris177(lo,'00:00').toISOString();
+ const base='rendez_vous_fidelite?select=*&garage_id=eq.'+g,normal=base+'&supprime_le=is.null',archive=filter==='trash';
+ const [all,held,nn,bb,ss,rights,other,counts]=await Promise.all([
+ pages(t,normal+'&immobilise=eq.false'+limits(R.first,R.end)+'&order=debut,id'),
+ pages(t,normal+'&immobilise=eq.true&order=immobilise_le.desc,id'),
+ pages(t,'planning_notes?select=*&garage_id=eq.'+g+'&jour=gte.'+R.first+'&jour=lt.'+R.end+'&supprime_le=is.null&order=jour,id'),
+ pages(t,'planning_blocages?select=*&garage_id=eq.'+g+limits(R.first,R.end)+'&supprime_le=is.null&order=debut,id'),
+ pages(t,'planning_statuts?select=*&garage_id=eq.'+g+'&order=ordre,nom,id'),
+ roles177??=rights177(t),
+ archive?pages(t,base+'&supprime_le=not.is.null&order=supprime_le.desc,id'):[],
+ R.first<=wk&&R.end>=add(wk,7)?null:pages(t,'rendez_vous_fidelite?select=id,garage_id,debut,statut&garage_id=eq.'+g+'&supprime_le=is.null&immobilise=eq.false'+limits(wk,add(wk,7))+'&order=debut,id')]);
+ if(!valid())return;
+ const mine=x=>x.garage_id===g,visible=(archive?other:all).filter(mine),combined=visible.concat(held.filter(mine));
+ const [pp,vv,au]=await Promise.all([byIds(t,'clients','id,prenom,nom,telephone,code_client',combined.map(x=>x.client_id)),byIds(t,'vehicules','id,client_id,marque,modele,immatriculation',combined.map(x=>x.vehicule_id)),byIds(t,'commercants','auth_user_id,prenom',other.map(x=>x.supprime_par),'auth_user_id').catch(()=>({}))]);
+ if(!valid())return;
+ if(soft&&(dlg?.open||busy||drag||selecting))return;const key=JSON.stringify([td,counts,all,other,held,nn,bb,ss,pp,vv,au]);
+ if(soft&&key===stamp){updateLine();return}
+ stamp=key;range=R;admin=rights.includes(g);people=pp;vehicles=vv;authors=au;immo=held.filter(mine);notes=nn.filter(mine);blocks=bb.filter(mine);statuses=ss.filter(mine);
+ rows=visible.filter(x=>archive||day(x.debut)<R.end&&day(+new Date(x.fin)-1)>=R.first);
+ const count=(l,r)=>(counts||all).filter(x=>mine(x)&&x.statut!=='annule'&&day(x.debut)>=l&&day(x.debut)<r).length;
+ paint(count(td,add(td,1)),count(wk,add(wk,7)));
+ }catch(e){if(valid()){stamp='';Q('#pitArea').innerHTML='<p class="wait">'+E(e.message)+' '+btn('refresh','Réessayer')+'</p>'}}finally{if(n===epoch)loading=false}
+}
+
+
+function paint(nt,nw){
+ const metric=(a,k,n,label)=>btn(a,icon(k)+'<span><b>'+n+'</b>'+label+'</span>','','metric '+k);
+ const options=(xs,sel,a)=>xs.map(([v,l])=>btn(a,l,v,v===sel?'chosen':'')).join('');
+ const last=range.days.at(-1),title=mode==='month'?fr(anchor,{month:'long',year:'numeric'}):mode==='day'?fr(anchor,{weekday:'long',day:'numeric',month:'long'}):fr(range.first,{day:'numeric',month:'short'})+' – '+fr(last,{day:'numeric',month:'short',year:'numeric'});
+ Q('#pitArea').innerHTML=`<div class="shell"><h1>PLANING</h1><h2>Rendez-vous</h2><div class="metrics">${btn('new',icon('new')+'Nouveau rendez-vous','','primary metric')}${metric('today','sun',nt+' RDV','Aujourd’hui')}${metric('week','week',nw+' RDV','Cette semaine')}${metric('held','car',immo.length,'Véhicules immobilisés')}</div></div>
+ <div class="shell"><div class="tools"><h3>${icon('week')} Mon planning</h3>${btn('today','Aujourd’hui')}<div class="nav">${btn('prev','‹')}<label>${E(title)}<input type="date" aria-label="Aller à la date" value="${anchor}"></label>${btn('next','›')}</div>
+ <div class="views">${options([['day','Jour'],['3','3 jours'],['week','Semaine'],['month','Mois'],['list','Liste']],mode,'mode')}</div></div>
+ <div class="tools sub">${options([['future','À venir'],['all','Tous'],['termine','Terminés'],['annule','Annulés'],...(admin?[['trash','Supprimés']]:[])],filter,'filter')}
+ <input id="pitFind" type="search" placeholder="Nom, plaque ou téléphone" value="${E(query)}">${btn('phone',phone?'Masquer les tél.':'Téléphones')}${btn('statuses','Statuts')}${btn('refresh','↻')}</div>
+ <div id="pitBoard"></div></div>
+ <div class="shell immobox"><div class="tools"><h3>${icon('car')} Véhicules immobilisés (${immo.length})</h3>${btn('holdPick','+ Immobiliser un véhicule')}</div><div class="held">${immo.map(r=>card(r,'',true)).join('')||'<small>Glissez ici un rendez-vous pour immobiliser le véhicule.</small>'}</div></div>`;
+ Q('.nav input').onchange=e=>{if(e.target.value){anchor=e.target.value;load()}};
+ Q('.nav label').onclick=e=>{if(e.target.tagName!=='INPUT')Q('.nav input').showPicker?.()};
+ Q('#pitFind').oninput=e=>{query=e.target.value;board()};board()
+}
+const status=r=>statuses.find(s=>s.id===r.statut_atelier_id),stateName=r=>r.supprime_le?'Supprimé':r.immobilise?'Immobilisé':({confirme:'Confirmé',termine:'Terminé',annule:'Annulé'})[r.statut]||r.statut;
+const color=r=>r.couleur||(r.statut==='annule'?'#ad3944':r.statut==='termine'?'#717b8b':status(r)?.couleur)||'#1466d7';
+const match=r=>norm([name(people[r.client_id]),car(vehicles[r.vehicule_id]),people[r.client_id]?.telephone,r.prestation,r.motif_immobilisation,status(r)?.nom].join(' ')).includes(norm(query));
+function card(r,style='',held=false,compact=false){
+ const block=!!r.titre,c=people[r.client_id],v=vehicles[r.vehicule_id],s=status(r),title=block?r.titre:name(c),time=hour(r.debut)+' – '+hour(r.fin);
+ const info=block?(r.bloquant?'Indisponible':'Information'):r.prestation;
+ return `<button type="button" class="event ${held?'hold':''} ${block?'block':''}" data-a="${block?'block':'detail'}" data-id="${E(r.id)}" draggable="${!block&&!r.supprime_le&&(held||r.statut==='confirme')}" style="--ink:${color(r)};${style}" title="${E([time,title,info,car(v),s?.nom].filter(Boolean).join(' · '))}">
+ <b>${held?'':E(compact?hour(r.debut):time)+' · '}${E(title)}</b><span>${E(info)}</span>${v?'<span>'+E(car(v))+'</span>':''}${s?'<span>'+icon(s.icone)+E(s.nom)+'</span>':''}${phone&&c?.telephone?'<span>'+E(c.telephone)+'</span>':''}${held?'<span>'+E(r.motif_immobilisation||'')+'</span>':''}
+ ${r.supprime_le?'<span>Supprimé le '+E(new Date(r.supprime_le).toLocaleString('fr-FR',{timeZone:tz}))+' '+E(authors[r.supprime_par]?.prenom||'')+'</span>':''}</button>`
+}
+const intersects=(x,k)=>day(x.debut)<=k&&day(Date.parse(x.fin)-1)>=k;
+function head(k){
+ const hol=holidays(+k.slice(0,4)),label=hol[k]||hol[k.slice(5)];
+ return `<div class="dayHead ${k===today()?'current':''}" data-day="${k}">${btn('day',fr(k,{weekday:'short'})+' <b>'+Number(k.slice(-2))+'</b>',k)}${label?'<small>'+label+'</small>':''}
+ ${notes.filter(n=>n.jour===k).map(n=>`<button class="memo" draggable="true" style="--ink:${n.couleur}" data-a="note" data-id="${n.id}" title="${E(n.contenu)}">${E(n.contenu)}</button>`).join('')}
+ ${btn('note','+ Note',k)}${btn('block','+ Plage',k)}</div>`
+}
+function layout(items,k,start){
+ const events=items.map(x=>({x,s:day(x.debut)<k?0:mins(x.debut),e:day(x.fin)>k?1440:mins(x.fin)})).sort((a,b)=>a.s-b.s||b.e-a.e);
+ let groups=[],group;
+ for(const ev of events){
+ if(!group||ev.s>=group.end){group={end:ev.e,lanes:[],items:[]};groups.push(group)}
+ let i=group.lanes.findIndex(end=>end<=ev.s);if(i<0)i=group.lanes.length;
+ group.lanes[i]=ev.e;ev.col=i;group.end=Math.max(group.end,ev.e);group.items.push(ev)
+ }
+ return groups.map(gr=>gr.items.map(({x,s,e,col})=>card(x,'top:'+((s-start)*1.4)+'px;height:'+Math.max(20,(e-s)*1.4-2)+'px;left:calc('+(100*col/gr.lanes.length)+'% + 1px);width:calc('+(100/gr.lanes.length)+'% - 2px)',false,gr.lanes.length>1||mode==='week')).join('')).join('')
+}
+function updateLine(){
+ root?.querySelectorAll('.col').forEach(el=>{
+ el.querySelector('.now')?.remove();
+ const m=mins(Date.now())-Number(el.dataset.start);
+ if(el.dataset.day===today()&&m>=0&&m*1.4<el.offsetHeight){const line=document.createElement('div');line.className='now';line.style.top=m*1.4+'px';el.append(line)}
+ })
+}
+function board(){
+ const box=Q('#pitBoard'),old=Q('.gridScroll')?.scrollTop,days=range.days;
+ const set=rows.filter(r=>match(r)&&(filter==='trash'||filter==='all'||(filter==='future'?r.statut==='confirme'&&Date.parse(r.debut)>=Date.now():r.statut===filter)));
+ if(filter==='trash'||mode==='list'){
+ let prev='';box.innerHTML='<div class="listing">'+set.map(r=>{let k=day(r.debut),title=k===prev?'':'<h4>'+fr(k,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</h4>';prev=k;return title+card(r)+(!r.supprime_le?'<small>'+E(stateName(r))+'</small>':'')}).join('')+(set.length?'':'<p>Aucun rendez-vous.</p>')+'</div>';return
+ }
+ const items=[...set,...blocks];
+ if(mode==='month'){
+ box.innerHTML='<div class="months">'+days.map(k=>'<div class="monthCell" data-day="'+k+'">'+head(k)+items.filter(x=>intersects(x,k)).map(x=>card(x,'',false,true)).join('')+btn('new','+ RDV',k)+'</div>').join('')+'</div>';return
+ }
+ let start=480,end=1140;
+ for(const x of items){start=Math.min(start,day(x.debut)!==day(Date.parse(x.fin)-1)?0:Math.floor(mins(x.debut)/60)*60);end=Math.max(end,day(x.debut)!==day(x.fin)?1440:Math.ceil(mins(x.fin)/60)*60)}
+ const heights=(end-start)*1.4;
+ const line=k=>k===today()&&mins(Date.now())>=start&&mins(Date.now())<end?'<div class="now" style="top:'+((mins(Date.now())-start)*1.4)+'px"></div>':'';
+ box.innerHTML=`<div class="gridScroll"><div class="pitGrid" style="--days:${days.length}"><div class="dayHead"></div>${days.map(head).join('')}<div class="hours" style="height:${heights}px">${Array.from({length:(end-start)/60},(_,i)=>'<span>'+clock(start+i*60)+'</span>').join('')}</div>${days.map(k=>'<div class="col" data-day="'+k+'" data-start="'+start+'">'+layout(items.filter(x=>intersects(x,k)),k,start)+line(k)+'</div>').join('')}</div></div>`;
+ Q('.gridScroll').scrollTop=old??Math.max(0,(480-start)*1.4)
+}
+
+
+let act={},writing=0;
+function modal(title,html,save,actions={},label='Enregistrer'){
+ if(!dlg.open)dlg.showModal();
+ act=actions;
+ dlg.innerHTML=`<form><header><h2>${E(title)}</h2>${btn('close','×')}</header>${html}<p role="alert"></p><footer>${btn('close','Fermer')}${save?'<button class="primary">'+label+'</button>':''}</footer></form>`;
+ dlg.scrollTop=0;dlg.querySelector('form').onsubmit=e=>{e.preventDefault();if(save&&!busy)save(Object.fromEntries(new FormData(e.target)))}
+}
+const err=s=>{if(dlg?.open)dlg.querySelector('[role=alert]').textContent=s;else alert(s)};
+const field=(label,key,value='',type='text',opts='')=>`<label>${label}<input type="${type}" name="${key}" value="${E(value)}" ${opts}></label>`;
+const option=(id,title,sel)=>`<option value="${E(id)}" ${sel===id?'selected':''}>${E(title)}</option>`;
+const memo=(label,key,v,len)=>`<label>${label}<textarea maxlength="${len}" name="${key}">${E(v)}</textarea></label>`;
+const pair=(x,y)=>'<div class="pair">'+x+y+'</div>';
+async function write(fn,data,r){
+ if(busy)return;
+ const t=merchantToken,e=authEpoch,id=++writing,garage=g;
+ busy=true;dlg?.setAttribute('aria-busy','true');
+ try{
+ if(r&&fn!=='ps_enregistrer_rdv_planning'){
+ const current=await api(t,'rendez_vous_fidelite?select=updated_at&id=eq.'+r.id+'&garage_id=eq.'+garage);
+ if(e!==authEpoch)return;
+ if(current[0]?.updated_at!==r.updated_at)throw Error('Rendez-vous modifié. Fermez la fenêtre et actualisez le planning.')
+ }
+ if(t!==merchantToken||city!==currentGarage()||g!==garage)throw Error('Le garage a changé. Actualisez le planning.');
+ await api(t,'rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ if(e!==authEpoch)return;
+ dlg.close();stamp='';await load()
+ }catch(ex){if(e===authEpoch)err(ex.message)}
+ finally{if(id===writing&&e===authEpoch){busy=false;dlg?.removeAttribute('aria-busy')}}
+}
+function times(k,m,length){
+ const last=m+length;
+ return pair(field('Date de début','date',k,'date','required'),field('Date de fin','endDate',add(k,Math.floor(last/1440)),'date','required'))+
+ pair(field('Heure début','start',clock(m),'time','required'),field('Heure fin','end',clock(last%1440),'time','required'))
+}
+function dates(o){
+ const a=paris177(o.date,o.start),b=paris177(o.endDate,o.end);
+ if(!(a<b)){err('Vérifiez les dates et heures de début et de fin.');return null}
+ return {p_debut:a.toISOString(),p_fin:b.toISOString()}
+}
+const duration=r=>Math.round((Date.parse(r.fin)-Date.parse(r.debut))/60000);
+function edit(r,k=r?day(r.debut):today(),m=r?mins(r.debut):540,len=r?duration(r):60){
+ let person=r?people[r.client_id]:null,vehicle=r?.vehicule_id||'',counter=0,timer;
+ const re=!!r?.immobilise,token=merchantToken;
+ modal(re?'Replanifier le véhicule':r?'Modifier le rendez-vous':'Nouveau rendez-vous',
+ field('Client','client',r?name(person):'','text',r?'readonly':'autocomplete="off" placeholder="Nom, prénom ou code client" required')+
+ '<div id="pitMatches"></div>'+field('Téléphone','tel',person?.telephone,'tel','readonly')+
+ '<label>Véhicule<select name="vehicle" '+(re?'disabled':'')+'>'+option(vehicle,car(vehicles[vehicle])||'Sans véhicule',vehicle)+'</select></label>'+
+ field('Plaque','plate',vehicles[vehicle]?.immatriculation,'text','readonly')+
+ '<label>Garage<select name="garage" '+(re?'disabled':'')+'>'+gs.map(x=>option(x.id,x.nom,r?.garage_id||g)).join('')+'</select></label>'+
+ field('Intervention','service',r?.prestation,'text',re?'readonly':'required maxlength="500"')+times(k,m,len)+
+ (re?'':memo('Note interne · invisible pour le client','note',r?.note_interne,10000)),
+ o=>{
+ const d=dates(o);if(!d)return;
+ if(re)return write('ps_replanifier_vehicule',{p_rdv_id:r.id,...d},r);
+ if(!person)return err('Sélectionnez un client dans les résultats.');
+ if(!o.service.trim())return err('Indiquez une intervention.');
+ const loc=gs.find(x=>x.id===o.garage);
+ if(o.garage!==g&&!confirm('Enregistrer chez '+loc.nom+' ? Le rendez-vous apparaîtra dans ce garage.'))return;
+ write('ps_enregistrer_rdv_planning',{p_client_id:person.id,p_garage_id:o.garage,p_prestation:o.service,p_note_interne:o.note,p_vehicule_id:o.vehicle||null,p_rdv_id:r?.id||null,p_version:r?.updated_at||null,...d},r)
+ },{},re?'Replanifier':r?'Enregistrer':'Créer le RDV');
+ const form=dlg.querySelector('form'),f=form.elements,out=Q('#pitMatches');
+ f.date.onchange=()=>{if(f.date.value)f.endDate.value=add(f.date.value,Math.floor((m+len)/1440))};
+ const valid=i=>i===counter&&dlg?.open&&form.isConnected&&merchantToken===token;
+ async function choose(c){
+ const i=++counter;person=c;f.client.value=name(c);f.tel.value=c.telephone||'';out.replaceChildren();
+ if(re)return;
+ try{
+ const vs=await api(token,'vehicules?select=id,marque,modele,immatriculation&client_id=eq.'+c.id);
+ if(!valid(i))return;
+ if(r&&vehicle&&!vs.some(x=>x.id===vehicle))throw Error('Véhicule non accessible. Actualisez la fiche client.');
+ const sel=vehicle||(!r&&vs.length===1?vs[0].id:'');
+ f.vehicle.innerHTML=option('','Sans véhicule',sel)+vs.map(v=>option(v.id,car(v)||'Véhicule',sel)).join('');
+ f.vehicle.onchange=()=>{f.plate.value=vs.find(v=>v.id===f.vehicle.value)?.immatriculation||''};f.vehicle.onchange()
+ }catch(x){if(valid(i))err(x.message)}
+ }
+ if(person)choose(person);
+ if(!r)f.client.oninput=()=>{
+ clearTimeout(timer);const i=++counter;person=null;f.tel.value=f.plate.value='';f.vehicle.replaceChildren();out.replaceChildren();
+ const term=f.client.value.trim().replace(/[^\p{L}\d -]/gu,'');if(term.length<2)return;
+ timer=setTimeout(async()=>{try{
+ const clauses=term.split(/\s+/).slice(0,4).map(w=>'or(nom.ilike.*'+encodeURIComponent(w)+'*,prenom.ilike.*'+encodeURIComponent(w)+'*)');
+ const code=/^\d{6}$/.test(term)?'code_client=eq.'+term:'and=('+clauses.join(',')+')';
+ const matches=await api(token,'clients?select=id,prenom,nom,telephone,code_client&'+code+'&order=nom&limit=30');
+ if(!valid(i))return;if(!matches.length)out.textContent='Aucun client trouvé.';
+ for(const c of matches){const b=document.createElement('button');b.type='button';b.textContent=name(c)+' · '+(c.code_client||'')+' · '+(c.telephone||'');b.onclick=()=>choose(c);out.append(b)}
+ }catch(x){if(valid(i))err(x.message)}},240)
+ }
+}
+function note(n,k=n?.jour||today()){
+ const data={p_garage_id:g,p_note_id:n?.id||null,p_version:n?.updated_at||null};
+ modal('Note journalière',pair(field('Jour','date',k,'date','required'),field('Couleur','color',n?.couleur||'#1759a7','color'))+memo('Note interne','body',n?.contenu,1000)+(n?btn('remove','Supprimer','','danger'):''),
+ o=>write('ps_gerer_note_planning',{...data,p_action:n?'modifier':'creer',p_jour:o.date,p_couleur:o.color,p_contenu:o.body}),
+ {remove:()=>confirm('Supprimer cette note ?')&&write('ps_gerer_note_planning',{...data,p_action:'supprimer'})})
+}
+function block(b,k=b?day(b.debut):today(),m=b?mins(b.debut):540,len=b?duration(b):60){
+ const data={p_garage_id:g,p_blocage_id:b?.id||null,p_version:b?.updated_at||null};
+ modal('Plage horaire',field('Titre','title',b?.titre,'text','required maxlength="150"')+times(k,m,len)+memo('Description interne','desc',b?.description,2000)+field('Couleur','color',b?.couleur||'#bf4545','color')+'<label><input name="lock" type="checkbox" '+(b?.bloquant?'checked':'')+'> Bloquer les réservations</label>'+(b?btn('remove','Supprimer','','danger'):''),
+ o=>{const d=dates(o);if(d)write('ps_gerer_blocage_planning',{...data,...d,p_action:b?'modifier':'creer',p_titre:o.title,p_description:o.desc,p_couleur:o.color,p_bloquant:!!o.lock})},
+ {remove:()=>confirm('Retirer cette plage ?')&&write('ps_gerer_blocage_planning',{...data,p_action:'supprimer'})})
+}
+function statusEdit(s){
+ modal('Statut atelier',field('Nom','title',s?.nom,'text','required maxlength="60" list="examples179"')+'<datalist id="examples179">'+['Présent','En cours','En attente pièces','Parti','Absent','Pièces reçues','Véhicule prêt'].map(x=>option(x,x)).join('')+'</datalist>'+field('Couleur','color',s?.couleur||'#073b94','color')+'<label>Icône<select name="symbol">'+Object.entries({circle:'Cercle',car:'Véhicule',tool:'Clé',time:'Horloge',check:'Validé',week:'Calendrier',sun:'Soleil'}).map(([v,l])=>option(v,l,s?.icone)).join('')+'</select></label><label><input type="checkbox" name="active" '+(s?.actif===false?'':'checked')+'> Actif</label>',
+ o=>write('ps_gerer_statut_atelier',{p_garage_id:g,p_statut_id:s?.id||null,p_nom:o.title,p_icone:o.symbol,p_couleur:o.color,p_actif:!!o.active}))
+}
+function hold(r){
+ const future=r.statut==='confirme'&&Date.parse(r.debut)>Date.now();
+ modal('Immobiliser le véhicule','<b>'+E(name(people[r.client_id]))+' · '+E(car(vehicles[r.vehicule_id]))+'</b>'+memo('Motif interne','reason','',1000)+(future?'<p class="danger">Le rendez-vous futur sera annulé et le client recevra une notification.</p>':''),
+ o=>{if(!future||confirm('Confirmer l’annulation du rendez-vous client ?'))write('ps_immobiliser_vehicule',{p_rdv_id:r.id,p_motif:o.reason,p_confirmer_annulation:future},r)}, {},'Immobiliser')
+}
+function detail(r){
+ const p=people[r.client_id],v=vehicles[r.vehicule_id],trash=!!r.supprime_le;
+ const transition=(s,msg)=>confirm(msg)&&write('ps_modifier_rendez_vous',{p_rdv_id:r.id,p_statut:s},r);
+ const action=(a,l,c='')=>btn(a,l,'',c);
+ modal(name(p),`<b>${E(fr(day(r.debut),{weekday:'long',day:'numeric',month:'long',year:'numeric'}))} · ${hour(r.debut)} – ${hour(r.fin)}</b><p>${E(p?.telephone)}<br>${E(car(v))}</p><p>${E(r.prestation)} · ${E(stateName(r))}</p>
+ ${r.note_interne?'<p>Note interne · '+E(r.note_interne)+'</p>':''}${r.immobilise?'<p>Depuis le '+E(new Date(r.immobilise_le).toLocaleDateString('fr-FR'))+' · '+E(r.motif_immobilisation)+'</p>':''}
+ ${trash?'':`<label>Statut atelier<select name="state">${option('','Sans statut',r.statut_atelier_id)}${statuses.filter(s=>s.actif||s.id===r.statut_atelier_id).map(s=>option(s.id,s.nom,r.statut_atelier_id)).join('')}</select></label>${action('assign','Appliquer le statut')}`}
+ <div class="actions">${trash?'':r.immobilise?action('edit','Replanifier','primary'):r.statut==='confirme'?action('edit','Modifier','primary')+action('hold','Immobiliser')+action('finish','Terminer')+action('cancel','Annuler le RDV','danger'):action('confirm','Confirmer à nouveau')}
+ ${admin?action('trash',trash?'Restaurer':'Supprimer',trash?'primary':'danger'):''}</div>`,null,{
+ edit:()=>r.immobilise?edit(r,today(),540):edit(r),hold:()=>hold(r),assign:()=>write('ps_attribuer_statut_atelier',{p_rdv_id:r.id,p_statut_id:dlg.querySelector('select').value||null},r),
+ finish:()=>transition('termine','Marquer le rendez-vous comme terminé ?'),cancel:()=>transition('annule','Annuler le rendez-vous et avertir le client ?'),confirm:()=>transition('confirme','Confirmer à nouveau ce rendez-vous ?'),
+ trash:()=>confirm((trash?'Restaurer':'Supprimer')+' ce rendez-vous ?'+(r.statut==='confirme'&&Date.parse(r.debut)>Date.now()?' Le client sera averti.':''))&&write('ps_corbeille_rendez_vous',{p_rdv_id:r.id,p_supprimer:!trash},r)
+ })
+}
+
+
+function click(e){
+ const b=e.target.closest('button[data-a]');if(!b||busy)return;
+ const {a,id}=b.dataset,rdv=()=>[...rows,...immo].find(x=>x.id===id);
+ if(dlg.contains(b)&&Object.hasOwn(act,a))return act[a]();
+ switch(a){
+ case 'close':return dlg.close();
+ case 'new':return edit(null,id||today());
+ case 'note':return id.length===10?note(null,id):note(notes.find(x=>x.id===id));
+ case 'block':return id.length===10?block(null,id):block(blocks.find(x=>x.id===id));
+ case 'detail':if(rdv())detail(rdv());return;
+ case 'held':Q('.immobox').scrollIntoView({block:'center'});return;
+ case 'holdPick':{
+ const candidates=rows.filter(x=>!x.supprime_le&&x.statut==='confirme');
+ return modal('Choisir un rendez-vous',candidates.map(r=>btn('pick',E(fr(day(r.debut))+' · '+hour(r.debut)+' · '+name(people[r.client_id])+' '+car(vehicles[r.vehicule_id])),r.id)).join('')||'<p>Aucun rendez-vous confirmé sur cette période. Ouvrez la période souhaitée ou créez un rendez-vous.</p>')}
+ case 'pick':return hold(rdv());
+ case 'phone':phone=!phone;b.textContent=phone?'Masquer les tél.':'Téléphones';board();Q('.held').innerHTML=immo.map(r=>card(r,'',true)).join('')||'Glissez ici un rendez-vous.';return;
+ case 'statuses':return modal('Statuts atelier',statuses.map(s=>btn(admin?'statusEdit':'noop','<span style="color:'+s.couleur+'">'+icon(s.icone)+'</span>'+E(s.nom)+(s.actif?'':' · inactif'),s.id)).join('')+(admin?btn('statusEdit','+ Créer un statut','','primary'):!statuses.length?'Aucun statut enregistré.':''));
+ case 'statusEdit':if(admin)statusEdit(statuses.find(s=>s.id===id));return;
+ case 'noop':return;
+ case 'prev':case 'next':{
+ const n=a==='prev'?-1:1;
+ if(mode==='month'){let d=D(anchor.slice(0,8)+'01');d.setUTCMonth(d.getUTCMonth()+n);anchor=iso(d)}
+ else anchor=add(anchor,n*range.days.length);break}
+ case 'today':anchor=today();mode='day';filter='all';query='';break;
+ case 'week':anchor=today();mode='week';filter='all';query='';break;
+ case 'day':anchor=id;mode='day';break;
+ case 'mode':mode=id;if(filter==='trash')filter='all';break;
+ case 'filter':filter=id;break
+ }
+ load()
+}
+function startDrag(e){
+ const b=e.target.closest('[draggable=true]');if(!b||busy)return;
+ drag={...b.dataset,g};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',b.dataset.id)
+}
+function at(el,y){return Math.max(+el.dataset.start,Math.min(1425,+el.dataset.start+Math.floor((y-el.getBoundingClientRect().top)/21)*15))}
+function drop(e){
+ if(!drag||drag.g!==g||busy)return;e.preventDefault();
+ const {id,a}=drag;drag=null;const col=e.target.closest('[data-day]'),k=col?.dataset.day;
+ if(a==='note'){const n=notes.find(x=>x.id===id);if(n&&k&&k!==n.jour&&confirm('Déplacer la note au '+fr(k)+' ?'))write('ps_gerer_note_planning',{p_action:'modifier',p_garage_id:g,p_note_id:id,p_version:n.updated_at,p_jour:k,p_contenu:n.contenu,p_couleur:n.couleur});return}
+ const r=[...rows,...immo].find(x=>x.id===id);if(!r)return;
+ if(e.target.closest('.immobox')){if(!r.immobilise)hold(r);return}
+ if(!k)return;
+ const m=col.classList.contains('col')?at(col,e.clientY):mins(r.debut),dt=paris177(k,clock(m));
+ if(!Number.isFinite(+dt)||dt<=new Date())return err('Choisissez un créneau à venir.');
+ if(r.immobilise)return edit(r,k,m);
+ if(+dt===Date.parse(r.debut)||!confirm('Déplacer le rendez-vous de '+name(people[r.client_id])+' au '+fr(k)+' à '+clock(m)+' et avertir le client ?'))return;
+ write('ps_enregistrer_rdv_planning',{p_rdv_id:id,p_version:r.updated_at,p_client_id:r.client_id,p_garage_id:g,p_vehicule_id:r.vehicule_id||null,p_debut:dt.toISOString(),p_fin:new Date(+dt+duration(r)*60000).toISOString(),p_prestation:r.prestation,p_note_interne:r.note_interne})
+}
+let selecting=false;
+function selectRange(e){
+ if(e.button!==0||!e.target.classList.contains('col')||busy)return;
+ const col=e.target,k=col.dataset.day,m=at(col,e.clientY);
+ selecting=true;col.setPointerCapture(e.pointerId);
+ const mark=document.createElement('span');mark.className='mark';col.append(mark);
+ let lo=m,len=60;
+ col.onpointermove=ev=>{const end=at(col,ev.clientY);lo=Math.min(m,end);len=end===m?60:Math.abs(end-m);mark.style.top=(lo-col.dataset.start)*1.4+'px';mark.style.height=len*1.4+'px';mark.textContent=clock(lo)+' – '+clock((lo+len)%1440)};
+ const stop=()=>{selecting=false;mark.remove();col.onpointermove=col.onpointerup=col.onpointercancel=null};
+ col.onpointercancel=stop;col.onpointerup=()=>{stop();if(!col.isConnected)return;
+ modal(fr(k)+' · '+clock(lo),btn('create','Nouveau rendez-vous','','primary')+btn('reserve','Bloquer ou signaler une plage')+btn('addMemo','Note journalière'),null,{create:()=>edit(null,k,lo,len),reserve:()=>block(null,k,lo,len),addMemo:()=>note(null,k)})}
+}
+function check(){
+ if(document.hidden||!active()||selecting)return;
+ if(city!==currentGarage()||!root?.isConnected){if(!loading||city!==currentGarage())load()}
+ else if(!dlg?.open&&!drag&&!busy&&!loading&&Date.now()-last>30000){last=Date.now();load(true)}
+}
+let last=Date.now();
+setInterval(check,900);
+window.addEventListener('ps-auth-session',reset);
+document.addEventListener('change',e=>{if(e.target.id==='mcGarage'&&active())load()},true);
+return {load,check}
+})();
+
+
 async function list(){
+ if(pc177())return pit179.load();
  if(!merchantToken||!$('psRdvList'))return;
  const now=new Date();
  const seq=++load177,t=merchantToken,pc=pc177();
@@ -9765,7 +10103,7 @@ window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.de
 #psFlipBack .ps161-service .ps161-title{display:inline-block;}
 #psFlipBack .ps161-description{font-weight:750;font-size:clamp(14px,4.8cqw,38px);line-height:1.15;margin-top:5px;overflow-wrap:anywhere;max-height:2.3em;overflow:auto;}
 </style>
-<!-- V6.177 TEST -->
+<!-- V6.179 TEST -->
 <style id="ps165-gauge">#progressPage .gauge-visual{aspect-ratio:560/360!important;margin:12px auto 0}#progressPage .gauge-value{top:48%!important}#progressPage .gauge-label{font-size:clamp(11px,3.2vw,17px);transform:translate(-50%,-50%)}#progressPage .gauge-scale-final{margin-top:-12px}</style><style id="ps167-harmony">
 #progressPage,#progressPage :is(h1,h2,button,strong,small,span,p,.gauge-value,.gauge-label,.gauge-scale-final,div){font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,-apple-system,sans-serif!important}
 #progressPage .gauge-value,#progressPage .gauge-value *{font-weight:950!important;letter-spacing:-.035em!important}
@@ -10056,4 +10394,97 @@ html body #merchantMode.on #mc-appointments #psRdvList .item177 .ps-v692-menu{po
 html body #merchantMode.on #mc-appointments #psRdvList .item177 .trash177{width:auto!important} html body #merchantMode.on #mc-appointments #psRdvList .restore177{color:#073b94;background:white;border-radius:15px;border:1px solid #b1c7df;padding:8px;cursor:pointer}
 html body #merchantMode.on #mc-appointments #psRdvList .item177[hidden],html body #merchantMode.on #mc-appointments #psRdvList .date177[hidden]{display:none!important}
 }
+</style><style id="ps178-garage">
+@media(min-width:960px){
+#merchantMode #mc-appointments{--garage178:url("data:image/webp;base64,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")}
+#merchantMode #mc-appointments #psRdvList .ps-v698-garage svg{display:none!important}
+#merchantMode #mc-appointments #psRdvList .ps-v698-garage::before,
+#merchantMode.on #mc-appointments #psRdvForm .ps-rdv-field:has(#psRdvGarage)>label::before{
+content:"";display:inline-block;flex:none;width:16px;height:16px;background:var(--garage178) center/contain no-repeat!important}
+}
+</style><style id="ps179-pit">
+#pit179{display:none}
+@media(min-width:960px){
+html body #merchantMode.on #mc-appointments:has(#pit179)>.ps-rdv-wrap{display:none!important}
+#merchantMode #mc-appointments #pit179{display:block;color:#073b83;min-width:0;font:500 14px/1.35 ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;--line:#dce7f5;--blue:#064fa5}
+#pit179 *{box-sizing:border-box}
+#pit179 .shell{background:#edf5ff;border:1px solid #d5e5f7;border-radius:20px;padding:16px;margin:0 0 15px}
+#pit179 :is(h1,h2,h3,h4,p){margin:0;color:inherit;line-height:1.25}
+#pit179 h1{font-size:25px;font-weight:950;letter-spacing:-.7px;color:#073b94}
+#pit179 .shell>h2{color:black;font-size:16px;margin:2px 0 14px}
+#pit179 h3{display:flex;align-items:center;font-size:20px;gap:8px;font-weight:900}
+#pit179 svg{height:1.35em;width:1.35em;vertical-align:middle;flex:none}
+#pit179 button,#pit179 :is(input,textarea,select){border:1px solid #cfdef1;background:white;color:#0b407d;font:inherit;border-radius:11px;padding:9px 12px;min-width:0}
+#pit179 button{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-weight:750;font-size:13px}
+#pit179 button:hover{filter:brightness(.96);box-shadow:0 2px 6px #164c8815}
+#pit179 button:focus-visible{outline:2px solid #307acf}
+#pit179 button:is(.primary,.chosen){background:var(--blue);color:white;border-color:transparent}
+#pit179 .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#pit179 button.metric{border-radius:16px;min-height:110px;text-align:left;gap:14px;font-size:14px;font-weight:600;box-shadow:0 3px 8px #123b7510}
+#pit179 button.metric.primary{flex-direction:column;gap:6px;font-size:16px;font-weight:900;text-align:center}
+#pit179 .metric b{display:block;font-size:clamp(20px,1.6vw,28px);font-weight:950}
+#pit179 .metric svg{width:48px;height:48px}
+#pit179 .metric:not(.primary) svg{background:#e8f2ff;padding:10px;border-radius:13px}
+#pit179 .metric.week svg{color:#368032;background:#e4f7df}
+#pit179 .metric.car svg{color:#a76a0e;background:#fff2db}
+#pit179 :is(.tools,.views,.nav,.actions,footer,header){display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#pit179 .tools{justify-content:space-between;margin-bottom:12px}
+#pit179 .tools button{border-radius:22px;padding:8px 13px}
+#pit179 .views{background:white;border-radius:22px;border:1px solid var(--line);gap:0}
+#pit179 .views button{border:0}
+#pit179 .nav label{position:relative;font-size:16px;font-weight:850;cursor:pointer;text-transform:capitalize}
+#pit179 .nav input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;pointer-events:none}
+#pit179 .nav button{font-size:22px;line-height:1;width:36px;height:36px}
+#pit179 .tools.sub{justify-content:start}
+#pit179 #pitFind{margin-left:auto;border-radius:20px;max-width:235px;font-size:13px}
+#pit179 .gridScroll,#pit179 .months,#pit179 .listing{border-radius:15px;background:white;overflow:auto;border:1px solid var(--line)}
+#pit179 .gridScroll{max-height:76vh}
+#pit179 .pitGrid{display:grid;grid-template-columns:62px repeat(var(--days),minmax(132px,1fr))}
+#pit179 .dayHead{position:sticky;top:0;z-index:3;text-align:center;background:white;border-left:1px solid var(--line);border-bottom:1px solid var(--line);padding:5px}
+#pit179 .dayHead button{padding:3px 5px;border:0;font-size:11px}
+#pit179 .dayHead button[data-a=day]{font-size:14px;width:100%;text-transform:capitalize}
+#pit179 .dayHead b{font-size:21px}
+#pit179 .current b:after{content:"";display:block;width:8px;height:8px;background:#95c11f;border-radius:50%;margin:1px auto}
+#pit179 .dayHead small{display:block;color:#935915}
+#pit179 .hours span{display:block;height:84px;font-variant-numeric:tabular-nums;text-align:center;padding-top:3px;color:#526b8b;font-size:12px}
+#pit179 .col{position:relative;cursor:crosshair;border-left:1px solid var(--line);background:repeating-linear-gradient(#dce7f5 0 1px,transparent 1px 42px,#eff4fa 42px 43px,transparent 43px 84px);touch-action:none}
+#pit179 button.event,#pit179 button.memo{display:block;background:color-mix(in srgb,var(--ink) 13%,white);border:0;border-left:4px solid var(--ink);border-radius:8px;color:#113669;padding:4px 7px;text-align:left;font-size:12px;overflow:hidden;font-weight:500;max-width:100%}
+#pit179 .event b,#pit179 .event span,#pit179 button.memo{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pit179 button.memo{width:100%;margin:3px 0}
+#pit179 .event b{font-weight:850}
+#pit179 .col .event,#pit179 .mark{position:absolute;min-height:0;line-height:16px;padding:2px 5px}
+#pit179 .col .event[draggable=true]{cursor:grab}
+#pit179 .event.block{border:1px dashed var(--ink);border-left-width:4px}
+#pit179 .mark{pointer-events:none;left:1px;right:1px;background:#cbe1ffb3;outline:1px solid #126abe}
+#pit179 .now{position:absolute;left:0;right:0;border-top:2px solid #df4141;pointer-events:none}
+#pit179 .now:before{content:"";position:absolute;top:-5px;width:8px;height:8px;border-radius:50%;background:#df4141}
+#pit179 .months{display:grid;grid-template-columns:repeat(7,minmax(130px,1fr))}
+#pit179 .monthCell{min-height:145px;border:1px solid var(--line);padding:4px}
+#pit179 .months button.event{width:100%;margin:3px 0}
+#pit179 .months .dayHead{position:static;border:0}
+#pit179 .listing{padding:10px}
+#pit179 .listing h4{text-transform:capitalize;padding:12px;background:#edf5ff;border-radius:8px}
+#pit179 .listing button.event{width:100%;margin:5px 0;padding:10px;font-size:14px}
+#pit179 .listing small{display:block;margin:4px 0 12px}
+#pit179 .held{display:flex;gap:8px;flex-wrap:wrap;min-height:54px;padding:8px;border:1px dashed #bbd1ec;border-radius:12px}
+#pit179 .hold{width:235px}
+#pit179 dialog{margin:auto;border:0;border-radius:22px;padding:22px;width:min(470px,94vw);max-height:93dvh;overflow:auto;background:white;color:#073b83;box-shadow:0 20px 70px #112c5550}
+#pit179 dialog::backdrop{background:#0d244b60}
+#pit179 dialog[aria-busy=true]{pointer-events:none;opacity:.8}
+#pit179 dialog form,#pit179 dialog label{display:grid;gap:10px;margin:0;min-width:0}
+#pit179 dialog label{font-size:13px;font-weight:800;gap:5px}
+#pit179 dialog label:has([type=checkbox]){display:flex;align-items:center}
+#pit179 dialog :is(input:not([type=checkbox]),textarea,select){width:100%;font-size:14px;font-weight:550;min-height:39px}
+#pit179 input[readonly]{background:#f3f7fc}
+#pit179 dialog .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#pit179 dialog :is(header,footer){justify-content:space-between}
+#pit179 header button{border:0;font-size:22px}
+#pit179 dialog p{overflow-wrap:anywhere;white-space:pre-wrap}
+#pit179 .danger,#pit179 [role=alert]{color:#ae293a}
+#pit179 #pitMatches{display:grid;max-height:155px;overflow:auto}
+#pit179 :is(#pitMatches,[role=alert]):empty{display:none}
+#pit179 .wait{padding:32px}
+@media(max-width:1180px){#pit179 .metrics{grid-template-columns:repeat(2,1fr)}#pit179 .metric{min-height:85px!important}}
+}
+
 </style></body></html>
