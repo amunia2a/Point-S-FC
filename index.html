@@ -8069,8 +8069,8 @@ const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 let root,dlg,epoch=0,g='',city='',gs=[],admin=false,anchor=today(),mode='work',filter='all',query='',phone=false,rows=[],immo=[],notes=[],blocks=[],statuses=[],people={},vehicles={},authors={},busy=false,drag=null,range,loading=false,stamp='',authEpoch=0;
 const Q=s=>root.querySelector(s),btn=(a,t,id='',cls='')=>`<button type="button" class="${cls}" data-a="${a}" data-id="${E(id)}">${t}</button>`;
 function period(){
- let first=['work','week'].includes(mode)?monday(anchor):mode==='month'?monday(anchor.slice(0,8)+'01'):mode==='3'?add(anchor,-1):anchor;
- let count=({work:5,week:7,month:42,'3':3,day:1,list:31})[mode];
+ let first=['work','week'].includes(mode)?monday(anchor):mode==='month'?monday(anchor.slice(0,8)+'01'):anchor;
+ let count=({work:5,week:7,month:42,day:1,list:31})[mode];
  return {first,end:add(first,count),days:Array.from({length:count},(_,i)=>add(first,i))}
 }
 function reset(){epoch++;authEpoch++;g=city=stamp=query='';phone=busy=loading=false;mode='work';filter='all';anchor=today();dlg?.close();root?.remove();root=dlg=null;people={};vehicles={};authors={};gs=[];rows=[];immo=[];blocks=[];notes=[];statuses=[];admin=false;drag=null}
@@ -8131,15 +8131,15 @@ function paint(nt,nw){
  const metric=(a,k,n,label)=>btn(a,icon(k)+'<span><b>'+n+'</b>'+label+'</span>','','metric '+k);
  const options=(xs,sel,a)=>xs.map(([v,l])=>btn(a,l,v,v===sel?'chosen':'')).join('');
  const last=range.days.at(-1),title=mode==='month'?fr(anchor,{month:'long',year:'numeric'}):mode==='day'?fr(anchor,{weekday:'long',day:'numeric',month:'long'}):fr(range.first,{day:'numeric',month:'short'})+' – '+fr(last,{day:'numeric',month:'short',year:'numeric'});
- Q('#pitArea').innerHTML=`<div class="tools top"><div><h1>PLANING</h1><h2>Rendez-vous</h2></div><div class="today181">${btn('phone',phone?'Masquer les téléphones':'Téléphone visible')}${btn('today','Aujourd’hui')}</div><div class="nav">${btn('prev','‹')}<label>${E(title)}<input type="date" aria-label="Aller à la date" value="${anchor}"></label>${btn('next','›')}</div> <div class="views">${options([['day','Jour'],['3','3 jours'],['work','Semaine'],['week','7 jours'],['month','Mois'],['list','Liste']],mode,'mode')}</div></div><div class="quick181">
+ Q('#pitArea').innerHTML=`<div class="tools top"><div><h1>PLANING</h1><h2>Rendez-vous</h2></div><input id="pitFind" type="search" placeholder="Nom, plaque ou téléphone" value="${E(query)}"><div class="today181">${btn('phone',phone?'Masquer les téléphones':'Téléphone visible')}${btn('today','Aujourd’hui')}</div><div class="nav">${btn('prev','‹')}<label>${E(title)}<input type="date" aria-label="Aller à la date" value="${anchor}"></label>${btn('next','›')}</div> <div class="views">${options([['day','Jour'],['work','Semaine'],['week','7 jours'],['list','Liste']],mode,'mode')}</div></div><div class="quick181">
 ${btn('new',icon('new')+'<strong>Ajouter un RDV</strong>','','tile181')}
 ${btn('block',icon('week')+'<strong>Bloquer un créneau</strong>',anchor,'tile181')}
 ${btn('holdPick',icon('car')+'<strong>Immobiliser un véhicule</strong>','','tile181')}
 </div><div class="shell immobox"><div class="tools"><h3><small>À REPROGRAMMER</small> Véhicules immobilisés (${immo.length})</h3></div><div class="held">${immo.map(r=>card(r,'',true)).join('')||'<small>Glissez ici un rendez-vous pour immobiliser le véhicule.</small>'}</div></div>
 <div class="shell calendar">
 
- <div class="tools sub">${options([['future','À venir'],['all','Tous'],['termine','Terminés'],['annule','Annulés'],...(admin?[['trash','Supprimés']]:[])],filter,'filter')}
- <input id="pitFind" type="search" placeholder="Nom, plaque ou téléphone" value="${E(query)}">${btn('statuses','Statuts')}${btn('refresh','↻')}</div>
+ <div class="tools sub">${mode==='list'&&options([['future','À venir'],['all','Tous'],['termine','Terminés'],['annule','Annulés'],...(admin?[['trash','Supprimés']]:[])],filter,'filter')||''}
+ ${btn('statuses','Statuts')}${btn('refresh','↻')}</div>
  <div id="pitBoard"></div></div>
 `;
  Q('.nav input').onchange=e=>{if(e.target.value){anchor=e.target.value;if(mode==='work'&&[0,6].includes(D(anchor).getUTCDay()))mode='day';load()}};
@@ -8222,7 +8222,18 @@ async function write(fn,data,r){
  if(current[0]?.updated_at!==r.updated_at)throw Error('Rendez-vous modifié. Fermez la fenêtre et actualisez le planning.')
  }
  if(t!==merchantToken||city!==currentGarage()||g!==garage)throw Error('Le garage a changé. Actualisez le planning.');
- await api(t,'rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ let count183=0;
+ const set183=Array.isArray(data)?data:[data];
+ for(const item of set183){
+ try{
+ if(e!==authEpoch||t!==merchantToken||g!==garage||city!==currentGarage())throw Error('Session ou garage modifié.');
+ await api(t,'rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)});
+ count183++
+ }catch(x){
+ if(count183&&e===authEpoch){stamp='';const submit=dlg.querySelector('footer .primary');if(submit)submit.disabled=true;throw Error(count183+' créneaux enregistrés sur '+set183.length+'. Fermez puis actualisez avant de continuer. '+x.message)}
+ throw x
+ }
+ }
  if(e!==authEpoch)return;
  dlg.close();stamp='';await load()
  }catch(ex){if(e===authEpoch)err(ex.message)}
@@ -8248,10 +8259,11 @@ function edit(r,k=r?day(r.debut):today(),m=r?mins(r.debut):540,len=r?duration(r)
  field('Plaque','plate',vehicles[vehicle]?.immatriculation,'text',re?'readonly':'maxlength="20" placeholder="AB-123-CD" autocomplete="off"')+
  '<label>Véhicule<select name="vehicle" '+(re?'disabled':'')+'>'+option(vehicle,car(vehicles[vehicle])||'Sans véhicule',vehicle)+'</select></label>'+(re?'':'<div id="newV" hidden>'+pair(field('Marque','brand','','text','maxlength="60"'),field('Modèle','model','','text','maxlength="80"'))+'<small>Ce véhicule sera ajouté à la fiche client avant la réservation.</small></div>')+
  '<label>Garage<select name="garage" '+(re?'disabled':'')+'>'+gs.map(x=>option(x.id,x.nom,r?.garage_id||g)).join('')+'</select></label>'+
- field('Intervention','service',r?.prestation,'text',re?'readonly':'required maxlength="500"')+times(k,m,len)+
+ field('Intervention','service',r?.prestation,'text',re?'readonly':'required maxlength="500"')+times(k,m,len)+field('Durée de l’intervention (minutes)','minutes',len,'number','min="1" max="1440" required')+
  (re?'':'<details '+(r?.note_interne?'open':'')+'><summary>Note interne</summary>'+memo('Invisible pour le client','note',r?.note_interne,10000)+'</details>'),
  async o=>{
  const d=dates(o);if(!d)return;
+ if(duration({debut:d.p_debut,fin:d.p_fin})!==+o.minutes)return err('Vérifiez la durée et les horaires.');
  if(re)return write('ps_replanifier_vehicule',{p_rdv_id:r.id,...d},r);
  if(!person)return err('Sélectionnez un client dans les résultats.');
  if(!o.service.trim())return err('Indiquez une intervention.');
@@ -8286,7 +8298,19 @@ function edit(r,k=r?day(r.debut):today(),m=r?mins(r.debut):540,len=r?duration(r)
  const key=clean(f.plate.value),v=listV.find(x=>key&&clean(x.immatriculation)===key);
  f.vehicle.value=v?v.id:key?'new':'';toggle()
  };
- f.date.onchange=()=>{if(f.date.value)f.endDate.value=add(f.date.value,Math.floor((m+len)/1440))};
+
+ function calculateEnd(){
+ if(!f.date.value||!f.start.value||!f.minutes.value||!f.minutes.validity.valid)return;
+ const t=paris177(f.date.value,f.start.value),end=new Date(t.getTime()+60000*Number(f.minutes.value));
+ f.endDate.value=day(end);f.end.value=hour(end)
+ }
+ function calculateDuration(){
+ if(f.date.value&&f.start.value&&f.endDate.value&&f.end.value)
+ f.minutes.value=Math.round((paris177(f.endDate.value,f.end.value)-paris177(f.date.value,f.start.value))/60000)
+ }
+ for(const x of [f.date,f.start,f.minutes])x.oninput=x.onchange=calculateEnd;
+ for(const x of [f.endDate,f.end])x.oninput=x.onchange=calculateDuration;
+ calculateEnd();
  const valid=i=>i===counter&&dlg?.open&&form.isConnected&&merchantToken===token;
  async function choose(c){
  const i=++counter;person=c;f.client.value=name(c);f.tel.value=c.telephone||'';out.replaceChildren();ready=false;listV=[];
@@ -8321,10 +8345,50 @@ function note(n,k=n?.jour||today()){
 }
 function block(b,k=b?day(b.debut):today(),m=b?mins(b.debut):540,len=b?duration(b):60){
  const data={p_garage_id:g,p_blocage_id:b?.id||null,p_version:b?.updated_at||null};
- modal('Plage horaire',field('Titre','title',b?.titre,'text','required maxlength="150"')+times(k,m,len)+memo('Description interne','desc',b?.description,2000)+field('Couleur','color',b?.couleur||'#bf4545','color')+'<label><input name="lock" type="checkbox" '+(b?.bloquant?'checked':'')+'> Bloquer les réservations</label>'+(b?btn('remove','Supprimer','','danger'):''),
- o=>{const d=dates(o);if(d)write('ps_gerer_blocage_planning',{...data,...d,p_action:b?'modifier':'creer',p_titre:o.title,p_description:o.desc,p_couleur:o.color,p_bloquant:!!o.lock})},
- {remove:()=>confirm('Retirer cette plage ?')&&write('ps_gerer_blocage_planning',{...data,p_action:'supprimer'})})
+ const colors={'#94a3b8':'Gris','#7c3aed':'Violet','#2563eb':'Bleu','#16a34a':'Vert','#dc2626':'Rouge','#f97316':'Orange'},c=b?.couleur||'#94a3b8';
+ const days=['Lun.','Mar.','Mer.','Jeu.','Ven.','Sam.','Dim.'];
+ const dow=d=>(D(d).getUTCDay()+6)%7;
+ modal(b?'Modifier le blocage':'Ajouter un blocage planning',
+ '<div class="blk183"><small>Choisissez les jours et les heures à réserver sur le planning.</small><section><div class="title183">'+field('Libellé du blocage','title',b?.titre,'text','required placeholder="Pause déjeuner" maxlength="150"')+
+ '<label>Couleur<div class="color183"><select name="palette">'+Object.entries(colors).map(([v,n])=>option(v,n,c)).join('')+option('','Personnalisée',!colors[c]?'':c)+'</select><input name="color" aria-label="Couleur personnalisée" type="color" value="'+E(c)+'"></div></label></div>'+
+ pair(field('Heure de début','start',clock(m),'time','required'),field('Heure de fin','end',clock((m+len)%1440),'time','required'))+
+ pair(field('Date de début','date',k,'date','required'),b?field('Date de fin','endDate',day(b.fin),'date','required'):'<label>Récurrence<select name="repeat">'+[1,2,4,8].map(n=>option(n,n===1?'Cette semaine uniquement':n+' semaines',1)).join('')+'</select></label>')+
+ (b?'':'<b>Jours concernés</b><div class="days183">'+days.map((n,i)=>'<label><input type="checkbox" name="weekday" value="'+i+'" '+(i===dow(k)?'checked':'')+'>'+n+'</label>').join('')+'</div>')+
+ '<details><summary>Options et note interne</summary><label><input type="checkbox" name="lock" '+(b&&!b.bloquant?'':'checked')+'> Bloquer les réservations</label>'+memo('Description interne','desc',b?.description,2000)+'</details></section><div class="preview183"><section>Aperçu<output></output></section><section id="summary183"></section></div></div>'+(b?btn('remove','Supprimer','','danger'):''),
+ o=>{
+ const batch=selected().map(date=>{
+ const endDate=b?o.endDate:add(date,o.end<=o.start?1:0);
+ const d=dates({...o,date,endDate});
+ return d&&{...data,...d,p_action:b?'modifier':'creer',p_titre:o.title.trim(),p_description:o.desc,p_couleur:o.color,p_bloquant:!!o.lock}
+ });
+ if(!o.title.trim())return err('Indiquez un libellé.');
+ if(!batch.length)return err('Sélectionnez un jour.');
+ if(batch.some(x=>!x))return;
+ if(batch.length>1&&!confirm('Enregistrer '+batch.length+' créneaux indépendants à partir du '+fr(selected()[0])+' ?'))return;
+ write('ps_gerer_blocage_planning',batch)
+ },{remove:()=>confirm('Retirer cette plage ?')&&write('ps_gerer_blocage_planning',{...data,p_action:'supprimer'})});
+ const form=dlg.querySelector('form'),f=form.elements,checks=[...form.querySelectorAll('[name=weekday]')];
+ function selected(){
+ if(!f.date.value)return [];
+ if(b)return [f.date.value];
+ const out=[];
+ for(let i=0;i<7*(+f.repeat.value);i++){
+ const date=add(f.date.value,i);
+ if(checks[dow(date)].checked&&(i<7*(+f.repeat.value)-(f.repeat.value==="1"?dow(f.date.value):0)))out.push(date)
+ }
+ return out
+ }
+ function preview(){
+ const dates=selected(),col=f.color.value,out=form.querySelector('output');
+ out.style.setProperty('--tone',col);out.textContent=(f.title.value||'Libellé du blocage')+'\n'+f.start.value+' – '+f.end.value+(!b&&f.end.value<=f.start.value?' (+1 jour)':'');
+ Q('#summary183').textContent=(dates.length?dates.length+' créneau(x) · '+fr(dates[0])+(dates.length>1?' au '+fr(dates.at(-1)):''):'Aucun jour sélectionné sur la période')+'. '+(f.lock.checked?'Les rendez-vous ne pourront pas être positionnés sur ces créneaux.':'Information uniquement. Les réservations restent possibles.')
+ }
+ f.palette.onchange=()=>{if(f.palette.value)f.color.value=f.palette.value;else f.color.click();preview()};
+ f.color.oninput=()=>{f.palette.value=colors[f.color.value]?f.color.value:''};
+ if(!b)f.date.onchange=()=>{if(f.date.value){checks.forEach((x,i)=>x.checked=i===dow(f.date.value));preview()}};
+ form.oninput=preview;preview()
 }
+
 function statusEdit(s){
  modal('Statut atelier',field('Nom','title',s?.nom,'text','required maxlength="60" list="examples179"')+'<datalist id="examples179">'+['Présent','En cours','En attente pièces','Parti','Absent','Pièces reçues','Véhicule prêt'].map(x=>option(x,x)).join('')+'</datalist>'+field('Couleur','color',s?.couleur||'#073b94','color')+'<label>Icône<select name="symbol">'+Object.entries({circle:'Cercle',car:'Véhicule',tool:'Clé',time:'Horloge',check:'Validé',week:'Calendrier',sun:'Soleil'}).map(([v,l])=>option(v,l,s?.icone)).join('')+'</select></label><label><input type="checkbox" name="active" '+(s?.actif===false?'':'checked')+'> Actif</label>',
  o=>write('ps_gerer_statut_atelier',{p_garage_id:g,p_statut_id:s?.id||null,p_nom:o.title,p_icone:o.symbol,p_couleur:o.color,p_actif:!!o.active}))
@@ -8383,7 +8447,7 @@ function click(e){
  case 'today':anchor=today();if(mode==='work'&&[0,6].includes(D(anchor).getUTCDay()))mode='day';filter='all';query='';break;
  case 'week':anchor=today();mode='week';filter='all';query='';break;
  case 'day':anchor=id;mode='day';break;
- case 'mode':mode=id;if(filter==='trash')filter='all';break;
+ case 'mode':mode=id;if(mode!=='list')filter='all';break;
  case 'filter':filter=id;break
  }
  load()
@@ -10140,7 +10204,7 @@ window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.de
 #psFlipBack .ps161-service .ps161-title{display:inline-block;}
 #psFlipBack .ps161-description{font-weight:750;font-size:clamp(14px,4.8cqw,38px);line-height:1.15;margin-top:5px;overflow-wrap:anywhere;max-height:2.3em;overflow:auto;}
 </style>
-<!-- V6.181 TEST -->
+<!-- V6.183 TEST -->
 <style id="ps165-gauge">#progressPage .gauge-visual{aspect-ratio:560/360!important;margin:12px auto 0}#progressPage .gauge-value{top:48%!important}#progressPage .gauge-label{font-size:clamp(11px,3.2vw,17px);transform:translate(-50%,-50%)}#progressPage .gauge-scale-final{margin-top:-12px}</style><style id="ps167-harmony">
 #progressPage,#progressPage :is(h1,h2,button,strong,small,span,p,.gauge-value,.gauge-label,.gauge-scale-final,div){font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,-apple-system,sans-serif!important}
 #progressPage .gauge-value,#progressPage .gauge-value *{font-weight:950!important;letter-spacing:-.035em!important}
@@ -10567,7 +10631,7 @@ html body #merchantMode.on #mc-appointments:has(#pit179)>.ps-rdv-wrap{display:no
 #pit179 dialog [hidden],#pit179 dialog p:empty,#pitMatches:empty{display:none}
 
 </style><style>@media(min-width:960px){
-html body #merchantMode.on:has(#mc-appointments.active #pit179){max-width:1700px!important;width:100%!important}
+html body #merchantMode.on:has(#mc-appointments.active #pit179){max-width:100vw!important;width:100%!important;padding-left:68px!important}
 html body #merchantMode.on .mc-wrap:has(#mc-appointments.active #pit179){max-width:1640px!important}
 #pit179 .today181,#pit179 .quick181{display:flex;align-items:center;gap:9px}
 #pit179 .today181 button{white-space:nowrap;width:auto!important}
@@ -10585,4 +10649,28 @@ html body #merchantMode.on .mc-wrap:has(#mc-appointments.active #pit179){max-wid
 #pit179 :is(.monthCell,.dayHead,.col){min-width:0}
 #pit179 .dayHead{top:0}
 #pit179 .calendar{min-width:0}
-}</style></body></html>
+}</style><style>@media(min-width:960px){#pit179 .tools.top .views{background:transparent!important;box-shadow:none!important;border:none!important;padding:0;gap:4px}#pit179 .tools.top .views button:not(.chosen){background:white}#pit179 .tools.top .views button.chosen{color:#1556b9;box-shadow:inset 0 0 0 1px #98b9ef}#pit179 .top #pitFind{margin-left:0;flex:1 1 190px;min-width:170px;height:34px;background:white}#pit179 .tools.sub button[data-a=statuses]{margin-left:auto}}</style><style>#pit179 dialog:has(.blk183){width:min(738px,94vw);padding:24px;border-radius:26px}
+#pit179 dialog:has(.blk183) header h2{font-size:22px;letter-spacing:-.6px}
+#pit179 dialog:has(.blk183) header h2:before{content:"▣";color:#7940df;background:#f2edff;padding:9px 14px;border-radius:14px;margin-right:12px}
+#pit179 .blk183{display:grid;gap:14px;font-size:12px}
+#pit179 .blk183 small{font-size:12px;color:#657083;margin-left:56px}
+#pit179 .blk183 section{display:grid;padding:18px;border:1px solid #e6e8ed;border-radius:19px;gap:12px}
+#pit179 .blk183 :is(.title183,.preview183,.color183){display:grid;gap:12px;grid-template-columns:1fr 200px}
+#pit179 .blk183 .color183{grid-template-columns:1fr 46px;gap:6px}
+#pit179 .blk183 .color183 input{padding:4px;height:43px}
+#pit179 .blk183 .preview183{grid-template-columns:2fr 3fr}
+#pit179 .blk183 #summary183{align-content:center;color:#566074;line-height:1.55}
+#pit179 .blk183 output{display:grid;place-items:center;min-height:84px;text-align:center;white-space:pre-line;overflow-wrap:anywhere;font-weight:800;border-radius:14px;background:repeating-linear-gradient(135deg,#fff3 0 9px,#00000005 9px 10px),color-mix(in srgb,var(--tone) 20%,white);border:1px solid color-mix(in srgb,var(--tone) 45%,white)}
+#pit179 dialog .blk183 .pair{border:none;box-shadow:none;padding:0}
+#pit179 dialog .blk183 label{font-size:12px;color:#374151;text-transform:none;letter-spacing:0}
+#pit179 .days183{display:flex;gap:6px}
+#pit179 dialog .days183 label{flex:1;cursor:pointer;justify-content:center;min-height:39px;border:1px solid #e0e3e9;border-radius:12px}
+#pit179 dialog .days183 label:has(:checked),#pit179 dialog:has(.blk183) footer .primary{background:linear-gradient(120deg,#8b5cf6,#6d28d9);color:white}
+#pit179 dialog .days183 input{accent-color:#7738de;margin:0}
+#pit179 dialog:has(.blk183) footer{display:flex;justify-content:flex-end}
+#pit179 dialog:has(.blk183) footer button{width:auto;padding:0 20px}
+#pit179 .col .event.block{background:repeating-linear-gradient(135deg,transparent 0 9px,#00000006 9px 10px),color-mix(in srgb,var(--ink) 18%,white)}
+#pit179 dialog:has([name=minutes]){width:min(465px,94vw)}
+#pit179 dialog:has([name=minutes]) form{gap:7px}
+
+</style></body></html>
