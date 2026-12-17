@@ -8131,7 +8131,11 @@ function paint(nt,nw){
  const metric=(a,k,n,label)=>btn(a,icon(k)+'<span><b>'+n+'</b>'+label+'</span>','','metric '+k);
  const options=(xs,sel,a)=>xs.map(([v,l])=>btn(a,l,v,v===sel?'chosen':'')).join('');
  const last=range.days.at(-1),title=mode==='month'?fr(anchor,{month:'long',year:'numeric'}):mode==='day'?fr(anchor,{weekday:'long',day:'numeric',month:'long'}):fr(range.first,{day:'numeric',month:'short'})+' – '+fr(last,{day:'numeric',month:'short',year:'numeric'});
- Q('#pitArea').innerHTML=`<div class="tools top"><div><h1>PLANING</h1><h2>Rendez-vous</h2></div>${btn('today','Aujourd’hui')}<div class="nav">${btn('prev','‹')}<label>${E(title)}<input type="date" aria-label="Aller à la date" value="${anchor}"></label>${btn('next','›')}</div> <div class="views">${options([['day','Jour'],['3','3 jours'],['work','Semaine'],['week','7 jours'],['month','Mois'],['list','Liste']],mode,'mode')}</div>${btn('new','Ajouter un RDV','','primary')}${btn('block','Bloquer un créneau',anchor,'primary')}${btn('phone',phone?'Masquer les tél.':'Tél. visible')}</div> <div class="shell immobox"><div class="tools"><h3><small>À REPROGRAMMER</small> Véhicules immobilisés (${immo.length})</h3>${btn('holdPick','+ Ajouter','','primary')}</div><div class="held">${immo.map(r=>card(r,'',true)).join('')||'<small>Glissez ici un rendez-vous pour immobiliser le véhicule.</small>'}</div></div>
+ Q('#pitArea').innerHTML=`<div class="tools top"><div><h1>PLANING</h1><h2>Rendez-vous</h2></div><div class="today181">${btn('phone',phone?'Masquer les téléphones':'Téléphone visible')}${btn('today','Aujourd’hui')}</div><div class="nav">${btn('prev','‹')}<label>${E(title)}<input type="date" aria-label="Aller à la date" value="${anchor}"></label>${btn('next','›')}</div> <div class="views">${options([['day','Jour'],['3','3 jours'],['work','Semaine'],['week','7 jours'],['month','Mois'],['list','Liste']],mode,'mode')}</div></div><div class="quick181">
+${btn('new',icon('new')+'<strong>Ajouter un RDV</strong>','','tile181')}
+${btn('block',icon('week')+'<strong>Bloquer un créneau</strong>',anchor,'tile181')}
+${btn('holdPick',icon('car')+'<strong>Immobiliser un véhicule</strong>','','tile181')}
+</div><div class="shell immobox"><div class="tools"><h3><small>À REPROGRAMMER</small> Véhicules immobilisés (${immo.length})</h3></div><div class="held">${immo.map(r=>card(r,'',true)).join('')||'<small>Glissez ici un rendez-vous pour immobiliser le véhicule.</small>'}</div></div>
 <div class="shell calendar">
 
  <div class="tools sub">${options([['future','À venir'],['all','Tous'],['termine','Terminés'],['annule','Annulés'],...(admin?[['trash','Supprimés']]:[])],filter,'filter')}
@@ -8178,7 +8182,7 @@ function updateLine(){
  })
 }
 function board(){
- const box=Q('#pitBoard'),old=Q('.gridScroll')?.scrollTop,days=range.days;
+ const box=Q('#pitBoard'),days=range.days;
  const set=rows.filter(r=>match(r)&&(filter==='trash'||filter==='all'||(filter==='future'?r.statut==='confirme'&&Date.parse(r.debut)>=Date.now():r.statut===filter)));
  if(filter==='trash'||mode==='list'){
  let prev='';box.innerHTML='<div class="listing">'+set.map(r=>{let k=day(r.debut),title=k===prev?'':'<h4>'+fr(k,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</h4>';prev=k;return title+card(r)+(!r.supprime_le?'<small>'+E(stateName(r))+'</small>':'')}).join('')+(set.length?'':'<p>Aucun rendez-vous.</p>')+'</div>';return
@@ -8192,7 +8196,6 @@ function board(){
  const heights=(end-start)*1.4;
  const line=k=>k===today()&&mins(Date.now())>=start&&mins(Date.now())<end?'<div class="now" style="top:'+((mins(Date.now())-start)*1.4)+'px"></div>':'';
  box.innerHTML=`<div class="gridScroll"><div class="pitGrid" style="--days:${days.length}"><div class="dayHead"></div>${days.map(head).join('')}<div class="hours" style="height:${heights}px">${Array.from({length:(end-start)/60},(_,i)=>'<span>'+clock(start+i*60)+'</span>').join('')}</div>${days.map(k=>'<div class="col" data-day="'+k+'" data-start="'+start+'">'+layout(items.filter(x=>intersects(x,k)),k,start)+line(k)+'</div>').join('')}</div></div>`;
- Q('.gridScroll').scrollTop=old??Math.max(0,(480-start)*1.4)
 }
 
 
@@ -8369,7 +8372,7 @@ function click(e){
  const candidates=rows.filter(x=>!x.supprime_le&&x.statut==='confirme');
  return modal('Choisir un rendez-vous',candidates.map(r=>btn('pick',E(fr(day(r.debut))+' · '+hour(r.debut)+' · '+name(people[r.client_id])+' '+car(vehicles[r.vehicule_id])),r.id)).join('')||'<p>Aucun rendez-vous confirmé sur cette période. Ouvrez la période souhaitée ou créez un rendez-vous.</p>')}
  case 'pick':return hold(rdv());
- case 'phone':phone=!phone;b.textContent=phone?'Masquer les tél.':'Téléphones';board();Q('.held').innerHTML=immo.map(r=>card(r,'',true)).join('')||'Glissez ici un rendez-vous.';return;
+ case 'phone':phone=!phone;b.textContent=phone?'Masquer les téléphones':'Téléphone visible';board();Q('.held').innerHTML=immo.map(r=>card(r,'',true)).join('')||'Glissez ici un rendez-vous.';return;
  case 'statuses':return modal('Statuts atelier',statuses.map(s=>btn(admin?'statusEdit':'noop','<span style="color:'+s.couleur+'">'+icon(s.icone)+'</span>'+E(s.nom)+(s.actif?'':' · inactif'),s.id)).join('')+(admin?btn('statusEdit','+ Créer un statut','','primary'):!statuses.length?'Aucun statut enregistré.':''));
  case 'statusEdit':if(admin)statusEdit(statuses.find(s=>s.id===id));return;
  case 'noop':return;
@@ -10137,7 +10140,7 @@ window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.de
 #psFlipBack .ps161-service .ps161-title{display:inline-block;}
 #psFlipBack .ps161-description{font-weight:750;font-size:clamp(14px,4.8cqw,38px);line-height:1.15;margin-top:5px;overflow-wrap:anywhere;max-height:2.3em;overflow:auto;}
 </style>
-<!-- V6.180 TEST -->
+<!-- V6.181 TEST -->
 <style id="ps165-gauge">#progressPage .gauge-visual{aspect-ratio:560/360!important;margin:12px auto 0}#progressPage .gauge-value{top:48%!important}#progressPage .gauge-label{font-size:clamp(11px,3.2vw,17px);transform:translate(-50%,-50%)}#progressPage .gauge-scale-final{margin-top:-12px}</style><style id="ps167-harmony">
 #progressPage,#progressPage :is(h1,h2,button,strong,small,span,p,.gauge-value,.gauge-label,.gauge-scale-final,div){font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,-apple-system,sans-serif!important}
 #progressPage .gauge-value,#progressPage .gauge-value *{font-weight:950!important;letter-spacing:-.035em!important}
@@ -10563,4 +10566,23 @@ html body #merchantMode.on #mc-appointments:has(#pit179)>.ps-rdv-wrap{display:no
 #pit179 .badges button.chosen{border-color:var(--ink)}
 #pit179 dialog [hidden],#pit179 dialog p:empty,#pitMatches:empty{display:none}
 
-</style></body></html>
+</style><style>@media(min-width:960px){
+html body #merchantMode.on:has(#mc-appointments.active #pit179){max-width:1700px!important;width:100%!important}
+html body #merchantMode.on .mc-wrap:has(#mc-appointments.active #pit179){max-width:1640px!important}
+#pit179 .today181,#pit179 .quick181{display:flex;align-items:center;gap:9px}
+#pit179 .today181 button{white-space:nowrap;width:auto!important}
+#pit179 .top{margin-bottom:13px}
+#pit179 .quick181{margin:0 0 16px;flex-wrap:wrap}
+#pit179 .quick181 button.tile181,#pit179 .held button.event.hold{flex:0 0 193px!important;width:193px!important;height:87px!important;border-radius:20px!important;background:linear-gradient(155deg,#fff,#f8fafd)!important;border:1px solid #e3e7ed!important;box-shadow:0 4px 12px #16315b08;color:#101828!important;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;padding:10px 13px;gap:7px;line-height:1.2}
+#pit179 .quick181 button.tile181 strong{font-size:13px;font-weight:850}
+#pit179 .quick181 button.tile181 svg{width:26px;height:26px;color:#1556b9}
+#pit179 .quick181 button.tile181:hover,#pit179 .quick181 button.tile181:focus-visible{border-color:#80aaf2!important;box-shadow:0 4px 12px #16315b16}
+#pit179 .held button.event.hold{display:block;font-size:12px;line-height:16px}
+#pit179 .held button.event.hold b{font-size:14px}
+#pit179 .gridScroll,#pit179 .months,#pit179 .listing{height:auto!important;max-height:none!important;overflow:visible!important}
+#pit179 .pitGrid{grid-template-columns:54px repeat(var(--days),minmax(0,1fr))}
+#pit179 .months{grid-template-columns:repeat(7,minmax(0,1fr))}
+#pit179 :is(.monthCell,.dayHead,.col){min-width:0}
+#pit179 .dayHead{top:0}
+#pit179 .calendar{min-width:0}
+}</style></body></html>
