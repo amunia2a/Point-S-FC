@@ -8014,7 +8014,7 @@ async function api(token,path,options={}){if(!token)throw Error('Connexion requi
 const dayTime=d=>new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date(d));
 function currentGarage(){return $('mcGarage')?.value||''}
 function mount(){if(!$('merchantMode'))return;const home=$('psPcHome');const features=home?.querySelector('.ps-pc-features');if(features&&!features.querySelector('.ps-rdv-home-card')){const b=document.createElement('button');b.className='ps-pc-card ps-pc-feature ps-rdv-home-card';b.type='button';b.innerHTML='<span class="ps-pc-icon ps-rdv-home-icon"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 15l2.5 2.5L16 12"/></svg></span><span><b>Rendez-vous</b><small>Planifier et gérer</small></span>';b.onclick=()=>open();features.append(b)}
-const wrap=$('merchantMode')?.querySelector('.mc-wrap');if(wrap&&!$('mc-appointments')){const view=document.createElement('div');view.id='mc-appointments';view.className='mc-view';view.innerHTML=`<div class="ps-rdv-wrap"><div class="ps-rdv-heading"><h2>Rendez-vous</h2><div class="ps110-rdv-title"><h2>Rendez-vous</h2><p>Gérez les rendez-vous associés aux cartes de fidélité de vos clients.</p></div><button class="ps-rdv-btn" id="psRdvNew">+ Nouveau rendez-vous</button></div><section class="ps-rdv-panel" id="psRdvForm" hidden><h3>Planifier un rendez-vous</h3><div class="ps-rdv-field"><label>Rechercher un client (nom ou code)</label><input id="psRdvSearch" placeholder="Nom, prénom ou code client" autocomplete="off"></div><div class="ps-rdv-results" id="psRdvResults"></div><div class="ps-rdv-selected" id="psRdvSelected" hidden></div><div class="ps-rdv-row"><div class="ps-rdv-field"><label>Date</label><input id="psRdvDate" type="date"></div><div class="ps-rdv-field"><label>Heure</label><input id="psRdvTime" type="time" value="09:00"></div></div><div class="ps-rdv-row"><div class="ps-rdv-field"><label>Durée (minutes)</label><input id="psRdvDuration" type="number" min="15" max="480" value="60"></div><div class="ps-rdv-field"><label>Garage</label><select id="psRdvGarage"></select></div></div><div class="ps-rdv-field"><label>Prestation / description</label><textarea id="psRdvService" rows="3" maxlength="500" placeholder="Ex. Montage de 4 pneumatiques et contrôle de géométrie"></textarea></div><div class="ps-rdv-field"><label>Note interne (non visible par le client)</label><textarea id="psRdvNote" rows="2"></textarea></div><div class="ps108-form-actions"><button type="button" id="ps108Cancel" hidden>Annuler</button><button class="ps-rdv-btn" id="psRdvSave">Enregistrer le rendez-vous</button></div><div class="ps-rdv-message" id="psRdvMessage" role="status"></div></section><section class="ps-rdv-panel"><h3>Prochains rendez-vous</h3><div id="psRdvList">Chargement…</div></section></div>`;wrap.append(view);if(window.matchMedia('(min-width:1050px)').matches)$('psRdvForm').hidden=false;$('psRdvNew').onclick=()=>{$('psRdvForm').hidden=!$('psRdvForm').hidden;};$('psRdvSearch').oninput=()=>searchClients();$('psRdvSave').onclick=save;$('ps108Cancel').onclick=()=>{selected=null; $('psRdvSelected').hidden=true;$('psRdvResults').replaceChildren();$('psRdvSearch').value='';$('psRdvDate').value='';$('psRdvTime').value='09:00';$('psRdvDuration').value='60';$('psRdvService').value='';$('psRdvNote').value='';$('psRdvMessage').textContent='';$('psRdvGarage').disabled=false;const g=garageList.find(g=>String(g.ville).toLowerCase()===currentGarage().toLowerCase());if(g)$('psRdvGarage').value=g.id;$('psRdvSave').textContent='Enregistrer le rendez-vous';$('psRdvSave').onclick=save;};}
+const wrap=$('merchantMode')?.querySelector('.mc-wrap');if(wrap&&!$('mc-appointments')){const view=document.createElement('div');view.id='mc-appointments';view.className='mc-view';view.innerHTML=`<div class="ps-rdv-wrap"><div class="ps-rdv-heading"><h2>Rendez-vous</h2><div class="ps110-rdv-title"><h2>Rendez-vous</h2><p>Gérez les rendez-vous associés aux cartes de fidélité de vos clients.</p></div><button class="ps-rdv-btn" id="psRdvNew">+ Nouveau rendez-vous</button></div><section class="ps-rdv-panel" id="psRdvForm" hidden><h3>Planifier un rendez-vous</h3><div class="ps-rdv-field"><label>Rechercher un client (nom ou code)</label><input id="psRdvSearch" placeholder="Nom, prénom ou code client" autocomplete="off"></div><div class="ps-rdv-results" id="psRdvResults"></div><div class="ps-rdv-selected" id="psRdvSelected" hidden></div><div class="ps-rdv-row"><div class="ps-rdv-field"><label>Date</label><input id="psRdvDate" type="date"></div><div class="ps-rdv-field"><label>Heure</label><input id="psRdvTime" type="time" value="09:00"></div></div><div class="ps-rdv-row"><div class="ps-rdv-field"><label>Durée (minutes)</label><input id="psRdvDuration" type="number" min="15" max="480" value="60"></div><div class="ps-rdv-field"><label>Garage</label><select id="psRdvGarage"></select></div></div><div class="ps-rdv-field"><label>Prestation / description</label><textarea id="psRdvService" rows="3" maxlength="500" placeholder="Ex. Montage de 4 pneumatiques et contrôle de géométrie"></textarea></div><div class="ps-rdv-field"><label>Note interne (non visible par le client)</label><textarea id="psRdvNote" rows="2"></textarea></div><div class="ps108-form-actions"><button type="button" id="ps108Cancel" hidden>Annuler</button><button class="ps-rdv-btn" id="psRdvSave">Enregistrer le rendez-vous</button></div><div class="ps-rdv-message" id="psRdvMessage" role="status"></div></section><section class="ps-rdv-panel"><h3>Prochains rendez-vous</h3><div id="psRdvList">Chargement…</div></section></div>`;wrap.append(view);$('psRdvNew').onclick=()=>new177('');$('psRdvSearch').oninput=()=>searchClients();$('psRdvSave').onclick=save;$('ps108Cancel').onclick=()=>{close177();selected=null; $('psRdvSelected').hidden=true;$('psRdvResults').replaceChildren();$('psRdvSearch').value='';$('psRdvDate').value='';$('psRdvTime').value='09:00';$('psRdvDuration').value='60';$('psRdvService').value='';$('psRdvNote').value='';$('psRdvMessage').textContent='';$('psRdvGarage').disabled=false;const g=garageList.find(g=>String(g.ville).toLowerCase()===currentGarage().toLowerCase());if(g)$('psRdvGarage').value=g.id;$('psRdvSave').textContent='Enregistrer le rendez-vous';$('psRdvSave').onclick=save;};}
 const side=$('merchantMode')?.querySelector('.ps642-sidebar, .ps-pc-sidebar, .ps-merchant-sidebar, .mc-sidebar');if(side&&!side.querySelector('.ps-rdv-sidebar')){const b=document.createElement('button');b.className='ps-rdv-sidebar';b.textContent='▦  Rendez-vous';b.onclick=open;side.append(b)}
 }
 async function garages(){if(!merchantToken)return;garageList=await api(merchantToken,'garages?select=id,nom,ville');const select=$('psRdvGarage');if(select){select.innerHTML=garageList.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.nom||('Point S '+g.ville))+'</option>').join('');const current=garageList.find(g=>String(g.ville).toLowerCase()===currentGarage().toLowerCase());if(current)select.value=current.id}}
@@ -8024,11 +8024,50 @@ let ps109Pending=false;function ps109Schedule(){if(ps109Pending)return;ps109Pend
 function showError(e){if($('psRdvList'))$('psRdvList').textContent='Impossible de charger les rendez-vous : '+e.message}
 let searchTimer;
 function searchClients(){clearTimeout(searchTimer);searchTimer=setTimeout(async()=>{const q=$('psRdvSearch')?.value.trim()||'';const out=$('psRdvResults');if(!out)return;out.replaceChildren();if(q.length<2)return;try{const rows=await api(merchantToken,'clients?select=id,prenom,nom,code_client&limit=30');clientRows=rows.filter(c=>([c.prenom,c.nom,c.code_client].join(' ').toLowerCase().includes(q.toLowerCase())));if(!clientRows.length){out.textContent='Aucun client trouvé parmi les fiches accessibles';return}clientRows.forEach(c=>{const b=document.createElement('button');b.textContent=[c.prenom,c.nom].filter(Boolean).join(' ')+' · '+(c.code_client||'');b.onclick=()=>{selected=c;$('psRdvSelected').hidden=false;$('psRdvSelected').textContent='Client : '+[c.prenom,c.nom].filter(Boolean).join(' ')+' · N° '+(c.code_client||'');out.replaceChildren()};out.append(b)})}catch(e){out.textContent='Recherche indisponible : '+e.message}},280)}
-async function save(){const message=$('psRdvMessage');if(!selected){message.textContent='Sélectionnez d’abord un client.';return}const date=$('psRdvDate').value,time=$('psRdvTime').value,service=$('psRdvService').value.trim(),duration=Number($('psRdvDuration').value);if(!date||!time||!service||!Number.isFinite(duration)||duration<15||duration>480){message.textContent='Renseignez la date, l’heure, la durée et la prestation.';return}const start=new Date(date+'T'+time+':00');if(!Number.isFinite(start.getTime())){message.textContent='Date invalide';return}const end=new Date(start.getTime()+duration*60000);const b=$('psRdvSave');b.disabled=true;message.textContent='Enregistrement sécurisé…';try{await api(merchantToken,'rpc/ps_creer_rendez_vous',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_client_id:selected.id,p_garage_id:$('psRdvGarage').value,p_debut:start.toISOString(),p_fin:end.toISOString(),p_prestation:service,p_note_interne:$('psRdvNote').value})});message.textContent='✓ Rendez-vous enregistré dans Supabase.';selected=null;$('psRdvSelected').hidden=true;$('psRdvSearch').value='';$('psRdvService').value='';$('psRdvNote').value='';await list()}catch(e){message.textContent='Échec : '+e.message}finally{b.disabled=false}}
+async function save(){const message=$('psRdvMessage');if(!selected){message.textContent='Sélectionnez d’abord un client.';return}const date=$('psRdvDate').value,time=$('psRdvTime').value,service=$('psRdvService').value.trim(),duration=Number($('psRdvDuration').value);if(!date||!time||!service||!Number.isFinite(duration)||duration<15||duration>480){message.textContent='Renseignez la date, l’heure, la durée et la prestation.';return}const start=paris177(date,time);if(!Number.isFinite(start.getTime())){message.textContent='Date invalide';return}const end=new Date(start.getTime()+duration*60000);const b=$('psRdvSave');b.disabled=true;message.textContent='Enregistrement sécurisé…';try{await api(merchantToken,'rpc/ps_creer_rendez_vous',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_client_id:selected.id,p_garage_id:$('psRdvGarage').value,p_debut:start.toISOString(),p_fin:end.toISOString(),p_prestation:service,p_note_interne:$('psRdvNote').value})});message.textContent='✓ Rendez-vous enregistré dans Supabase.';selected=null;$('psRdvSelected').hidden=true;$('psRdvSearch').value='';$('psRdvService').value='';$('psRdvNote').value='';close177();await list()}catch(e){message.textContent='Échec : '+e.message}finally{b.disabled=false}}
+
+function paris177(date,time){
+ const stamp=Date.parse(date+'T'+time+':00Z');if(!Number.isFinite(stamp))return new Date(NaN);
+ const fmt=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ for(const offset of [2,1]){const instant=new Date(stamp-offset*3600000);if(fmt.format(instant)===time)return instant}
+ return new Date(NaN)
+}
+const pc177=()=>matchMedia('(min-width:960px)').matches;
+let load177=0,roles177=null;
+function close177(){const dialog=$('dialog177');if(dialog?.open)dialog.close();$('psRdvForm').hidden=true;$('psRdvSearch').disabled=false}
+function show177(edit){
+ const f=$('psRdvForm');f.hidden=false;
+ if(!pc177()){if(f.parentElement.id==='dialog177')f.parentElement.before(f);return;}
+ let dialog=$('dialog177');
+ if(!dialog){dialog=document.createElement('dialog');dialog.id='dialog177';f.before(dialog);dialog.append(f);
+ dialog.oncancel=e=>{e.preventDefault();if(!$('psRdvSave').disabled)$('ps108Cancel').click()};
+ dialog.onclick=e=>{if(e.target===dialog&&!$('psRdvSave').disabled)$('ps108Cancel').click()};
+ }
+ if(f.parentElement!==dialog)dialog.append(f);const title=edit?'Modifier le rendez-vous':'Planifier un rendez-vous';
+ dialog.setAttribute('aria-label',title);f.querySelectorAll('h3').forEach(n=>n.textContent=title);
+ $('psRdvSearch').disabled=edit;
+ if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
+ $(edit?'psRdvDate':'psRdvSearch').focus({preventScroll:true})
+}
+function new177(date){if(!pc177()&&!$('psRdvForm').hidden){close177();return}
+ $('ps108Cancel').click();$('psRdvDate').value=date;show177(false)}
+async function rights177(t){
+ try{const id=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub;
+ if(!id)return [];
+ const staff=await api(t,'equipe_garage?select=garage_id,garages!inner(actif)&garages.actif=eq.true&role=eq.responsable&auth_user_id=eq.'+encodeURIComponent(id));
+ return staff.map(x=>x.garage_id)}catch{return []}
+}
 async function list(){
  if(!merchantToken||!$('psRdvList'))return;
  const now=new Date();
- const rows=await api(merchantToken,'rendez_vous_fidelite?select=id,client_id,garage_id,debut,fin,prestation,note_interne,statut&order=debut.desc&limit=500');
+ const seq=++load177,t=merchantToken,pc=pc177();
+ const state177=window.psRdvCalendarState??={mode:'all',day:null,anchor:null};
+ const rights=pc?await(roles177??=rights177(t)):[];
+ if(seq!==load177||t!==merchantToken)return;
+ if(!rights.length&&state177.mode==='trash')state177.mode='all';
+ const trash=state177.mode==='trash';
+ const rows=await api(t,'rendez_vous_fidelite?select=id,client_id,garage_id,debut,fin,prestation,note_interne,statut,supprime_le,supprime_par&supprime_le='+(trash?'not.is.null':'is.null')+'&order=debut.desc&limit=500');
+ if(seq!==load177||t!==merchantToken)return;
  const root=$('psRdvList');root.replaceChildren();
  if(!window.psRdvCalendarState)window.psRdvCalendarState={mode:'all',day:null,anchor:null};
  const state=window.psRdvCalendarState;
@@ -8045,39 +8084,50 @@ async function list(){
  const monthNext=document.createElement('button');monthNext.type='button';monthNext.className='ps-v697-month-arrow';monthNext.textContent='›';monthNext.setAttribute('aria-label','Mois suivant');
  const changeMonth=(step)=>{const d=displayDay(state.anchor);const target=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+step,1));state.anchor=target.toISOString().slice(0,10);state.day=null;list();};
  monthBack.onclick=()=>changeMonth(-1);monthNext.onclick=()=>changeMonth(1);
- monthControls.append(monthBack,monthLabel,monthNext);monthHeading.append(monthControls);calendar.append(monthHeading);
+ monthControls.append(monthBack,monthLabel,monthNext);if(pc){const today=document.createElement('button');today.className='today177';today.textContent='Aujourd’hui';today.onclick=()=>{state.anchor=todayKey;state.day=null;list().catch(showError)};monthHeading.append(today)}monthHeading.append(monthControls);calendar.append(monthHeading);
  const rail=document.createElement('div');rail.className='ps-v691-rail';
  const backBtn=document.createElement('button');backBtn.type='button';backBtn.className='ps-v691-arrow';backBtn.textContent='‹';backBtn.setAttribute('aria-label','Jours précédents');
  backBtn.onclick=()=>{state.anchor=shiftDay(state.anchor,-7);list()};rail.append(backBtn);
  const days=document.createElement('div');days.className='ps-v691-days';
- const weekStart=shiftDay(state.anchor,matchMedia("(min-width:960px)").matches?-3:-displayDay(state.anchor).getUTCDay());
+ const weekStart=shiftDay(state.anchor,pc?-((displayDay(state.anchor).getUTCDay()+6)%7):-displayDay(state.anchor).getUTCDay());
  for(let offset=0;offset<7;offset++){
   const key=shiftDay(weekStart,offset),dt=displayDay(key);
   const btn=document.createElement('button');btn.type='button';btn.className='ps-v691-day'+(state.day===key?' selected':'')+(key===todayKey?' today':'');
   const weekday=new Intl.DateTimeFormat('fr-FR',{weekday:'short',timeZone:'UTC'}).format(dt).replace('.','');
   const month=new Intl.DateTimeFormat('fr-FR',{month:'short',timeZone:'UTC'}).format(dt).replace('.','').toUpperCase();
   btn.innerHTML='<span>'+esc(weekday)+'</span><strong>'+dt.getUTCDate()+'</strong><small>'+esc(month)+'</small>';
-  if(available.has(key)&&matchMedia('(min-width:960px)').matches)btn.insertAdjacentHTML('beforeend','<i class="ps108-dot" aria-hidden="true"></i>');
+
   btn.setAttribute('aria-pressed',String(state.day===key));
-  btn.onclick=()=>{state.day=state.day===key?null:key;if(matchMedia("(min-width:960px)").matches)state.anchor=key;list()};days.append(btn);
+  btn.onclick=()=>{if(pc)return new177(key);state.day=state.day===key?null:key;if(matchMedia("(min-width:960px)").matches)state.anchor=key;list()};days.append(btn);
  }
  rail.append(days);
  const nextBtn=document.createElement('button');nextBtn.type='button';nextBtn.className='ps-v691-arrow';nextBtn.textContent='›';nextBtn.setAttribute('aria-label','Jours suivants');nextBtn.onclick=()=>{state.anchor=shiftDay(state.anchor,7);list()};rail.append(nextBtn);
  calendar.append(rail);
  const tabs=document.createElement('div');tabs.className='ps-v691-tabs';
- for(const [mode,label] of [['all','Tous'],['future','À venir'],['completed','Terminés'],['cancelled','Annulés']]){
-  const btn=document.createElement('button');btn.type='button';btn.textContent=label; if(matchMedia('(min-width:960px)').matches){const count=rows.filter(r=>mode==='all'||(mode==='future'?r.statut==='confirme'&&new Date(r.debut)>=now:mode==='completed'?r.statut==='termine':r.statut==='annule')).length;btn.textContent=({all:'☰',future:'◷',completed:'✓',cancelled:'⊗'}[mode])+'  '+label+' ('+count+')';}btn.className=state.mode===mode?'active':'';
+ for(const [mode,label] of [['future','À venir'],['all','Tous'],['completed','Terminés'],['cancelled','Annulés'],...(rights.length?[['trash','Supprimés']]:[])]){
+const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.className=state.mode===mode?'active':'';
   btn.setAttribute('aria-pressed',String(state.mode===mode));btn.onclick=()=>{state.mode=mode;state.day=null;state.anchor=todayKey;list()};tabs.append(btn);
  }
- calendar.append(tabs);
+calendar.append(tabs);
+const search=document.createElement('input');search.type='search';search.placeholder='Rechercher un client';search.setAttribute('aria-label',search.placeholder);search.className='search177';search.value=state.query||'';if(pc)tabs.append(search);
  if(state.day){const reset=document.createElement('button');reset.type='button';reset.className='ps-v691-reset';reset.textContent='Afficher tous les jours ×';reset.onclick=()=>{state.day=null;list()};calendar.append(reset)}
  root.append(calendar);
  const results=document.createElement('div');results.className='ps-v691-results';root.append(results);
- const visible=rows.filter(r=>{const d=new Date(r.debut);return (state.mode==='all'||(state.mode==='cancelled'?['annule','annulé','cancelled','canceled'].includes(String(r.statut||'').toLowerCase()):state.mode==='future'?d>=now&&r.statut==='confirme':r.statut==='termine'))&&(!state.day||dateKey(d)===state.day)}).sort((a,b)=>state.mode==='future'?new Date(a.debut)-new Date(b.debut):new Date(b.debut)-new Date(a.debut));
- if(!visible.length){const empty=document.createElement('p');empty.className='ps-v691-empty';empty.textContent=state.day?'Aucun rendez-vous pour ce jour.':state.mode==='future'?'Aucun rendez-vous à venir.':state.mode==='completed'?'Aucun rendez-vous terminé.':state.mode==='cancelled'?'Aucun rendez-vous annulé.':'Aucun rendez-vous.';results.append(empty);return;}
+ const visible=rows.filter(r=>{const d=new Date(r.debut);return (trash||state.mode==='all'||(state.mode==='cancelled'?['annule','annulé','cancelled','canceled'].includes(String(r.statut||'').toLowerCase()):state.mode==='future'?d>=now&&r.statut==='confirme':r.statut==='termine'))&&(!state.day||dateKey(d)===state.day)}).sort((a,b)=>state.mode==='future'?new Date(a.debut)-new Date(b.debut):new Date(b.debut)-new Date(a.debut));
+ if(!visible.length){const empty=document.createElement('p');empty.className='ps-v691-empty';empty.textContent=trash?'Aucun rendez-vous supprimé.':state.day?'Aucun rendez-vous pour ce jour.':state.mode==='future'?'Aucun rendez-vous à venir.':state.mode==='completed'?'Aucun rendez-vous terminé.':state.mode==='cancelled'?'Aucun rendez-vous annulé.':'Aucun rendez-vous.';results.append(empty);return;}
  const clients=await api(merchantToken,'clients?select=id,prenom,nom&limit=1000');
+ const actors=new Map();
+ if(trash){
+ const ids=[...new Set(visible.map(r=>r.supprime_par).filter(Boolean))];
+ for(let i=0;i<ids.length;i+=60){
+ if(t!==merchantToken||seq!==load177)return;
+ try{const users=await api(t,'commercants?select=auth_user_id,prenom&auth_user_id=in.('+ids.slice(i,i+60).join(',')+')');users.forEach(u=>actors.set(u.auth_user_id,u.prenom))}catch{break}
+ }}
  const names=new Map(clients.map(c=>[c.id,[c.prenom,c.nom].filter(Boolean).join(' ')]));
- visible.forEach(r=>{
+ 
+if(seq!==load177||t!==merchantToken)return;
+const groups=new Map();
+visible.forEach(r=>{
   const d=new Date(r.debut);
   const weekday=new Intl.DateTimeFormat('fr-FR',{weekday:'long',timeZone:'Europe/Paris'}).format(d);
   const day=new Intl.DateTimeFormat('fr-FR',{day:'numeric',timeZone:'Europe/Paris'}).format(d);
@@ -8094,7 +8144,7 @@ async function list(){
   }
   el.querySelector('.ps-v684-edit').onclick=()=>{
    const form=$('psRdvForm');if(!form)return;
-   form.hidden=false;
+   show177(true);
    form.removeAttribute('hidden');
    const parisDate=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Europe/Paris'}).format(d);
    $('psRdvDate').value=parisDate;$('psRdvTime').value=hour;$('psRdvDuration').value=String(Math.max(15,Math.round((new Date(r.fin)-d)/60000)||60));
@@ -8106,16 +8156,16 @@ async function list(){
    saveButton.onclick=async()=>{
     const message=$('psRdvMessage');const date=$('psRdvDate').value,time=$('psRdvTime').value;
     if(!date||!time){message.textContent='Renseignez la date et l’heure.';return}
-    const start=new Date(date+'T'+time+':00');const duration=Number($('psRdvDuration').value)||60;
+    const start=paris177(date,time);const duration=Number($('psRdvDuration').value)||60;
     if(!Number.isFinite(start.getTime())){message.textContent='Date invalide.';return}
     try{
      saveButton.disabled=true;
      const garage=$('psRdvGarage').value;if(!garage)throw Error('Sélectionnez un garage.');
      await api(merchantToken,r.statut==='confirme'?'rpc/ps_modifier_rendez_vous_complet':'rpc/ps_modifier_rendez_vous',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_rdv_id:r.id,...(r.statut==='confirme'?{p_garage_id:garage}:{}),p_debut:start.toISOString(),p_fin:new Date(start.getTime()+duration*60000).toISOString(),p_prestation:$('psRdvService').value.trim(),p_note_interne:$('psRdvNote').value})});
-     message.textContent='Rendez-vous modifié.';saveButton.textContent='Enregistrer le rendez-vous';saveButton.onclick=save;$('psRdvGarage').disabled=false;form.hidden=true;await list();
+     message.textContent='Rendez-vous modifié.';saveButton.textContent='Enregistrer le rendez-vous';saveButton.onclick=save;$('psRdvGarage').disabled=false;$('ps108Cancel').click();await list();
     }catch(err){message.textContent='Modification impossible : '+err.message}finally{saveButton.disabled=false}
    };
-   form.scrollIntoView({behavior:'smooth',block:'start'});
+   if(!pc)form.scrollIntoView({block:'start'});
   };
   const actionArea=el.querySelector('.ps-v684-actions');
   const menu=document.createElement('div');menu.className='ps-v692-menu';
@@ -8134,8 +8184,42 @@ async function list(){
   const confirm=el.querySelector('.ps-v684-confirm');
   if(r.statut==='confirme'){confirm.textContent='✓ Confirmé';confirm.disabled=true}
   else confirm.onclick=async()=>{try{confirm.disabled=true;await api(merchantToken,'rpc/ps_modifier_rendez_vous',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_rdv_id:r.id,p_statut:'confirme'})});await list()}catch(err){confirm.disabled=false;alert('Confirmation impossible : '+err.message)}};
+  if(pc){
+  actionArea?.remove();
+  if(trash)content.replaceChildren();
+  if(rights.includes(r.garage_id)){
+   const del=document.createElement('button');del.type='button';del.textContent=trash?'Restaurer':'Supprimer';del.className=trash?'restore177':'danger';
+   del.onclick=async()=>{
+    if(!window.confirm((trash?'Restaurer':'Supprimer')+' ce rendez-vous ?'+(r.statut==='confirme'&&d>now?' Le client sera averti.':'')))return;
+    del.disabled=true;
+    try{await api(t,'rpc/ps_corbeille_rendez_vous',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_rdv_id:r.id,p_supprimer:!trash})});if(t===merchantToken)await list()}
+    catch(e){alert(e.message)}finally{del.disabled=false}
+   };
+   if(trash)menu.replaceChildren(del);else content.append(del);
+  }
+  const key=dateKey(d);
+  if(!groups.has(key)){
+   const head=document.createElement('div');head.className='date177';
+   const label=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:tz});
+   head.textContent=label[0].toUpperCase()+label.slice(1);const count=document.createElement('small');head.append(count);results.append(head);groups.set(key,{head,count,items:[]})
+  }
+  const name=names.get(r.client_id)||'Client',detail=el.querySelector('.ps-v684-detail');
+  const avatar=el.querySelector('.ps-v684-date');avatar.className='avatar177';avatar.textContent=name.split(/ +/).filter(Boolean).map(s=>s[0]).slice(0,2).join('').toUpperCase();
+  detail.before(avatar);
+  const stack=el.querySelector('.ps109-status-stack');stack.before(stack.querySelector('.ps-v698-garage'));
+  if(trash){const info=document.createElement('small');info.textContent='Supprimé le '+new Date(r.supprime_le).toLocaleString('fr-FR',{timeZone:tz});if(actors.get(r.supprime_par))info.textContent+=' par '+actors.get(r.supprime_par);detail.append(info)}
+  el.classList.add('item177');groups.get(key).items.push({el,name});
+  if(trash)menu.classList.add('trash177');content.addEventListener('click',()=>content.hidden=true);
+  }
   results.append(el);
  });
+if(pc){
+ const empty=document.createElement('p');empty.textContent='Aucun client trouvé.';results.append(empty);
+ const clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ search.oninput=()=>{state.query=search.value;let total=0;
+ for(const {head,count,items} of groups.values()){let n=0;for(const {el,name} of items){el.hidden=!clean(name).includes(clean(search.value.trim()));if(!el.hidden)n++}head.hidden=!n;count.textContent=n+' rendez-vous';total+=n}
+ empty.hidden=!!total};search.oninput()
+}
 }
 function ics(r,g){
   // Export iCalendar à partir des données du rendez-vous, sans valeur fictive.
@@ -8242,7 +8326,7 @@ async function renderClient(){
     console.warn('RDV client',e);
   }
 }
-window.addEventListener('ps-auth-session',e=>{merchantToken=e.detail?.merchant?e.detail.token:null;clientToken=!e.detail?.merchant?e.detail?.token:null;mount();if(clientToken){setTimeout(renderClient,120);setTimeout(renderClient,950);setTimeout(renderClient,2400);}if(merchantToken&&$('mc-appointments')?.classList.contains('active'))open()});
+window.addEventListener('ps-auth-session',e=>{load177++;roles177=null;window.psRdvCalendarState=null;if($('ps108Cancel'))$('ps108Cancel').click();merchantToken=e.detail?.merchant?e.detail.token:null;clientToken=!e.detail?.merchant?e.detail?.token:null;mount();if(clientToken){setTimeout(renderClient,120);setTimeout(renderClient,950);setTimeout(renderClient,2400);}if(merchantToken&&$('mc-appointments')?.classList.contains('active'))open()});
 window.addEventListener('ps-card-flipped',()=>{renderClient()});window.addEventListener('focus',()=>{if(clientToken)renderClient();if(merchantToken&&$('mc-appointments')?.classList.contains('active'))list().catch(showError)});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{mount();renderClient()});else {mount();renderClient()}
 new MutationObserver(()=>{if($('psPcHome')&&!$('psPcHome').querySelector('.ps-rdv-home-card'))mount()}).observe(document.documentElement,{childList:true,subtree:true});
@@ -8608,18 +8692,19 @@ function toast(r){
   var el=document.getElementById('psV677RdvToast');
   if(!el){el=document.createElement('div');el.id='psV677RdvToast';el.hidden=true;el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.appendChild(el)}
   el.replaceChildren();var icon=document.createElement('span');icon.className='ps-v677-symbol';icon.textContent='✓';
-  var copy=document.createElement('span');copy.className='ps-v677-copy';var title=document.createElement('strong');title.textContent='Nouveau rendez-vous confirmé';
-  var detail=document.createElement('small');var date=new Date(r.debut);detail.textContent=(r.garage_nom||'Votre garage')+' · '+new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Paris'}).format(date);
+var copy=document.createElement('span');copy.className='ps-v677-copy';var title=document.createElement('strong');title.textContent=r.titre;
+var detail=document.createElement('small');detail.textContent=r.message;
   copy.append(title,detail);var close=document.createElement('button');close.type='button';close.textContent='Fermer';close.onclick=function(){el.hidden=true};el.append(icon,copy,close);el.hidden=false;
   clearTimeout(closeTimer);closeTimer=setTimeout(function(){el.hidden=true},6500);
-  window.dispatchEvent(new Event('ps-card-flipped')); // actualiser les données du verso sans retourner la carte
+
 }
+window.addEventListener('ps177-alert',e=>{if(token)toast(e.detail)});
 async function check(){
   if(!token||document.hidden)return;var current=requestId,t=token;
   try{var response=await fetch(SB+'/rest/v1/rpc/ps_mon_prochain_rendez_vous',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:'{}',cache:'no-store'});
     if(!response.ok)throw Error('RPC '+response.status);var rows=await response.json();if(current!==requestId||t!==token||!Array.isArray(rows))return;
     var r=rows[0]||null,id=r?.id||null;
-    if(!initialized){knownId=id;initialized=true;return}if(id&&id!==knownId){knownId=id;toast(r)}else{knownId=id}
+const stamp=JSON.stringify(r);if(!initialized||stamp!==knownId)window.dispatchEvent(new Event('ps-card-flipped'));knownId=stamp;initialized=true;
   }catch(err){console.warn('Surveillance rendez-vous :',err.message)}
 }
 window.addEventListener('ps-auth-session',function(e){requestId++;clearInterval(interval);token=e.detail?.token&&!e.detail?.merchant?e.detail.token:null;knownId=null;initialized=false;
@@ -8642,6 +8727,32 @@ const originalScript=document.getElementById('rnf-v658-point-celebration-js');
 const keyMatch=originalScript?.textContent.match(/KEY='([^']+)'/);const apiKey=keyMatch?.[1]||'';
 let clientToken=null,clientId=null,merchantToken=null,epoch=0,merchantEpoch=0,historyTimer=null;
 const $=id=>document.getElementById(id);
+
+let remote=[],serial=0,seen=new Set(),pending=false;
+async function manage(action,id=null){
+ const r=await fetch(SB+'/rest/v1/rpc/ps_gerer_notifications',{method:'POST',headers:{apikey:apiKey,Authorization:'Bearer '+clientToken,'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_notification_id:id})});
+ if(!r.ok)throw Error('Action impossible, veuillez réessayer.');
+}
+async function sync177(){
+ if(!clientToken||!clientId||document.hidden||pending)return;
+ const e=epoch,run=++serial;pending=true;
+ try{
+ const rows=await apiread(clientToken,'notifications_clients?select=id,titre,message,created_at,lu,type_notification&client_id=eq.'+encodeURIComponent(clientId)+'&efface_le=is.null&order=created_at.desc,id.desc&limit=100');
+ if(e!==epoch||run!==serial)return;
+ const storeKey='ps177-seen:'+clientId;
+ const known=new Set([...load(storeKey),...seen]);
+ const fresh=rows.filter(x=>!x.lu&&!known.has(x.id));
+ remote=rows.map(x=>({...x,type:'rdv',date:x.created_at,server:true}));
+ seen=new Set(rows.map(x=>x.id));save(storeKey,[...seen]);
+ if(fresh.length)window.dispatchEvent(new CustomEvent('ps177-alert',{detail:fresh[0]}));
+ renderNotifications();
+ if($('rnfNotifications')&&!$('rnfNotifications').hidden&&rows.some(x=>!x.lu)){
+ for(const x of rows.filter(x=>!x.lu)){if(e!==epoch||run!==serial||$('rnfNotifications').hidden)break;await manage('lire',x.id);const n=remote.find(y=>y.id===x.id);if(n)n.lu=true}
+ }
+ }catch(err){console.warn('Notifications rendez-vous',err.message)}
+ finally{if(e===epoch)pending=false}
+}
+setInterval(sync177,15000);document.addEventListener('visibilitychange',sync177);window.addEventListener('focus',sync177);
 const apiread=async(token,path)=>{const r=await fetch(SB+'/rest/v1/'+path,{headers:{apikey:apiKey,Authorization:'Bearer '+token},cache:'no-store'});if(!r.ok)throw Error('Lecture impossible ('+r.status+')');return r.json()};
 const rdvKey=()=> 'rnf-rdv-notifications-v679:'+clientId;
 const deletedKey=()=> 'rnf-notifications-cleared-v679:'+clientId;
@@ -8651,11 +8762,11 @@ function clearAll(){if(!clientId)return;const points=load('rnf-point-notificatio
 function renderNotifications(){
  const root=$('rnfNotifications');if(!root||root.hidden)return;
  const head=root.querySelector('.rnf-notif-head'),items=$('rnfNotifItems');if(!head||!items)return;
- let clear=$('psV679Clear');if(!clear){clear=document.createElement('button');clear.id='psV679Clear';clear.type='button';clear.textContent='Tout effacer';clear.onclick=()=>{if(confirm('Effacer toutes les notifications de cet appareil ?'))clearAll()};head.insertBefore(clear,head.querySelector('.rnf-notif-close'))}
+ let clear=$('psV679Clear');if(!clear){clear=document.createElement('button');clear.id='psV679Clear';clear.type='button';clear.textContent='Tout effacer';clear.onclick=()=>{if(!confirm('Effacer les notifications de rendez-vous sur tous vos appareils et les notifications locales de cet appareil ?'))return;const e=epoch;manage('effacer').then(()=>{if(e===epoch){serial++;remote=[];clearAll()}}).catch(err=>alert(err.message))};head.insertBefore(clear,head.querySelector('.rnf-notif-close'))}
  const deleted=new Set(load(deletedKey()));
  const pts=load('rnf-point-notifications-v1:'+clientId).filter(x=>!deleted.has('p:'+x.id)).map(x=>({id:x.id,type:'points',date:x.date,points:x.points}));
  const rdvs=load(rdvKey()).filter(x=>!deleted.has('r:'+x.id));
- const all=[...pts,...rdvs].sort((a,b)=>new Date(b.date)-new Date(a.date));items.replaceChildren();
+ const all=[...remote,...pts,...rdvs].sort((a,b)=>new Date(b.date)-new Date(a.date));items.replaceChildren();
  if(!all.length){const p=document.createElement('p');p.className='rnf-notif-empty';p.textContent='Aucune notification pour le moment.';items.append(p);return}
  const svg=(kind)=>{const span=document.createElement('span');span.className='ps-v681-icon';span.setAttribute('aria-hidden','true');const paths={rdv:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/>',points:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v5c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 11v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>',pin:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>'};span.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+paths[kind]+'</svg>';return span};
  const relative=(date)=>{const d=new Date(date);if(Number.isNaN(d.getTime()))return '';const now=new Date();const time=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});if(d.toDateString()===now.toDateString())return time;const y=new Date(now);y.setDate(y.getDate()-1);if(d.toDateString()===y.toDateString())return 'Hier à '+time;return d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' à '+time};
@@ -8664,11 +8775,11 @@ function renderNotifications(){
   const icon=svg(n.type==='rdv'?'rdv':'points');icon.classList.add('ps-v681-icon-tile');
   const body=document.createElement('div');body.className='ps-v681-body';
   const line=document.createElement('div');line.className='ps-v681-top';
-  const title=document.createElement('strong');title.className='ps-v681-title';title.textContent=n.type==='rdv'?'Rendez-vous confirmé':'+'+Number(n.points).toLocaleString('fr-FR')+' points reçus';
+  const title=document.createElement('strong');title.className='ps-v681-title';title.textContent=n.server?n.titre:n.type==='rdv'?'Rendez-vous confirmé':'+'+Number(n.points).toLocaleString('fr-FR')+' points reçus';
   const stamp=document.createElement('time');stamp.className='ps-v681-time';stamp.textContent=relative(n.date);line.append(title,stamp);
-  const desc=document.createElement('span');desc.className='ps-v681-desc';desc.textContent=n.type==='rdv'?'Votre rendez-vous a été ajouté.':'Sur votre compte fidélité.';
+  const desc=document.createElement('span');desc.className='ps-v681-desc';desc.textContent=n.server?n.message:n.type==='rdv'?'Votre rendez-vous a été ajouté.':'Sur votre compte fidélité.';
   body.append(line,desc);
-  if(n.type==='rdv'){
+  if(n.server){const del=document.createElement('button');del.type='button';del.textContent='×';del.className='erase177';del.setAttribute('aria-label','Effacer cette notification');del.onclick=async()=>{if(!confirm('Effacer cette notification ?'))return;const e=epoch;try{await manage('effacer',n.id);if(e===epoch){serial++;remote=remote.filter(x=>x.id!==n.id);renderNotifications()}}catch(err){alert(err.message)}};line.append(del)}else if(n.type==='rdv'){
     const garage=document.createElement('div');garage.className='ps-v680-garage';const pin=svg('pin');pin.classList.add('ps-v680-pin');const name=document.createElement('strong');name.textContent=(n.garage||'Votre garage').split(' · ')[0];garage.append(pin,name);body.append(garage)
   }
   el.append(icon,body);items.append(el)
@@ -8676,13 +8787,13 @@ function renderNotifications(){
 }
 // Capture the confirmed appointment event already emitted by the existing live toast.
 // Do not create notifications on the merchant's unconfirmed form submission.
-const observer=new MutationObserver(()=>{if(!clientId)return;const toast=$('psV677RdvToast');if(!toast||toast.hidden||!toast.textContent.includes('Nouveau rendez-vous confirmé'))return;const detail=toast.querySelector('.ps-v677-copy small')?.textContent||'';if(!detail)return;const id='toast:'+detail;const old=load(rdvKey());if(old.some(x=>x.id===id)||load(deletedKey()).includes('r:'+id))return;save(rdvKey(),[{id,type:'rdv',date:new Date().toISOString(),garage:detail.split(' · ')[0]},...old]);renderNotifications()});observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
-const priorNotifications=window.notifications;window.notifications=function(){const result=typeof priorNotifications==='function'?priorNotifications.apply(this,arguments):undefined;if(clientId)setTimeout(renderNotifications,0);return result};
-async function getClient(){const e=++epoch;if(!clientToken)return;try{const rows=await apiread(clientToken,'clients?select=id&limit=1');if(e!==epoch)return;clientId=rows[0]?.id||null}catch(err){console.warn('Notifications client',err)}}
+
+const priorNotifications=window.notifications;window.notifications=function(){const result=typeof priorNotifications==='function'?priorNotifications.apply(this,arguments):undefined;if(clientId)setTimeout(()=>{renderNotifications();sync177()},0);return result};
+async function getClient(){const e=++epoch;if(!clientToken)return;try{const rows=await apiread(clientToken,'clients?select=id&limit=1');if(e!==epoch)return;clientId=rows[0]?.id||null;sync177()}catch(err){console.warn('Notifications client',err)}}
 function historyMount(){if(!matchMedia('(max-width:959px)').matches)return null;const view=$('mc-appointments');if(!view)return null;let root=$('psV679History');if(!root){root=document.createElement('section');root.id='psV679History';root.innerHTML='<h3>Historique des rendez-vous</h3><div id="psV679HistoryRows">Chargement…</div><button type="button" id="psV679HistoryRefresh">Actualiser l’historique</button>';view.querySelector('.ps-rdv-wrap')?.append(root);root.querySelector('button').onclick=historyLoad}return root}
-async function historyLoad(){if(!merchantToken||!matchMedia('(max-width:959px)').matches)return;const root=historyMount();if(!root)return;const output=$('psV679HistoryRows');const e=merchantEpoch;output.textContent='Chargement…';try{const garages=await apiread(merchantToken,'garages?select=id,nom,ville');if(e!==merchantEpoch)return;const city=$('mcGarage')?.value||'';const selected=garages.find(g=>String(g.ville||g.nom||'').toLowerCase().includes(city.toLowerCase())&&city);if(!selected){output.textContent='Sélectionnez un garage pour consulter son historique.';return}const rows=await apiread(merchantToken,'rendez_vous_fidelite?select=id,client_id,garage_id,debut,prestation,statut&garage_id=eq.'+encodeURIComponent(selected.id)+'&debut=lt.'+encodeURIComponent(new Date().toISOString())+'&order=debut.desc&limit=50');if(e!==merchantEpoch)return;output.replaceChildren();if(!rows.length){output.textContent='Aucun rendez-vous passé pour ce garage.';return}const ids=[...new Set(rows.map(x=>x.client_id).filter(Boolean))];let names=new Map();if(ids.length){try{const cs=await apiread(merchantToken,'clients?select=id,prenom,nom&id=in.('+ids.map(encodeURIComponent).join(',')+')');names=new Map(cs.map(c=>[c.id,[c.prenom,c.nom].filter(Boolean).join(' ')]))}catch{}}
+async function historyLoad(){if(!merchantToken||!matchMedia('(max-width:959px)').matches)return;const root=historyMount();if(!root)return;const output=$('psV679HistoryRows');const e=merchantEpoch;output.textContent='Chargement…';try{const garages=await apiread(merchantToken,'garages?select=id,nom,ville');if(e!==merchantEpoch)return;const city=$('mcGarage')?.value||'';const selected=garages.find(g=>String(g.ville||g.nom||'').toLowerCase().includes(city.toLowerCase())&&city);if(!selected){output.textContent='Sélectionnez un garage pour consulter son historique.';return}const rows=await apiread(merchantToken,'rendez_vous_fidelite?select=id,client_id,garage_id,debut,prestation,statut&supprime_le=is.null&garage_id=eq.'+encodeURIComponent(selected.id)+'&debut=lt.'+encodeURIComponent(new Date().toISOString())+'&order=debut.desc&limit=50');if(e!==merchantEpoch)return;output.replaceChildren();if(!rows.length){output.textContent='Aucun rendez-vous passé pour ce garage.';return}const ids=[...new Set(rows.map(x=>x.client_id).filter(Boolean))];let names=new Map();if(ids.length){try{const cs=await apiread(merchantToken,'clients?select=id,prenom,nom&id=in.('+ids.map(encodeURIComponent).join(',')+')');names=new Map(cs.map(c=>[c.id,[c.prenom,c.nom].filter(Boolean).join(' ')]))}catch{}}
 for(const r of rows){const el=document.createElement('div');el.className='ps-v679-entry';const dt=document.createElement('div');dt.className='ps-v679-time';dt.textContent=new Date(r.debut).toLocaleString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'});const detail=document.createElement('div');detail.className='ps-v679-detail';const name=document.createElement('strong');name.textContent=names.get(r.client_id)||'Client';const sm=document.createElement('small');sm.textContent=[r.prestation,selected.nom||'Point S '+selected.ville,r.statut].filter(Boolean).join(' · ');detail.append(name,sm);el.append(dt,detail);output.append(el)}}catch(err){if(e===merchantEpoch)output.textContent='Historique indisponible : '+err.message}}
-window.addEventListener('ps-auth-session',e=>{const detail=e.detail||{};clientToken=(detail.merchant?null:(detail.token||null));merchantToken=(detail.merchant?(detail.token||null):null);clientId=null;epoch++;merchantEpoch++;clearInterval(historyTimer);if(clientToken)getClient();if(merchantToken){setTimeout(historyLoad,700);historyTimer=setInterval(()=>{if(!document.hidden&&$('mc-appointments')?.classList.contains('active'))historyLoad()},30000)}});
+window.addEventListener('ps-auth-session',e=>{const detail=e.detail||{};clientToken=(detail.merchant?null:(detail.token||null));merchantToken=(detail.merchant?(detail.token||null):null);remote=[];serial++;seen.clear();pending=false;$('rnfNotifItems')?.replaceChildren();if($('rnfNotifications'))$('rnfNotifications').hidden=true;clientId=null;epoch++;merchantEpoch++;clearInterval(historyTimer);if(clientToken)getClient();if(merchantToken){setTimeout(historyLoad,700);historyTimer=setInterval(()=>{if(!document.hidden&&$('mc-appointments')?.classList.contains('active'))historyLoad()},30000)}});
 document.addEventListener('click',e=>{if(e.target.closest('#psV679HistoryRefresh'))return;if(e.target.closest('[aria-label="Choisir mon garage"],#psV672MerchantGarageBtn,.ps-v672-confirm'))setTimeout(historyLoad,900)});
 new MutationObserver(()=>{if(merchantToken&&$('mc-appointments')?.classList.contains('active'))historyMount()}).observe(document.body,{subtree:true,childList:true});
 })();
@@ -9654,7 +9765,7 @@ window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.de
 #psFlipBack .ps161-service .ps161-title{display:inline-block;}
 #psFlipBack .ps161-description{font-weight:750;font-size:clamp(14px,4.8cqw,38px);line-height:1.15;margin-top:5px;overflow-wrap:anywhere;max-height:2.3em;overflow:auto;}
 </style>
-<!-- V6.176 TEST -->
+<!-- V6.177 TEST -->
 <style id="ps165-gauge">#progressPage .gauge-visual{aspect-ratio:560/360!important;margin:12px auto 0}#progressPage .gauge-value{top:48%!important}#progressPage .gauge-label{font-size:clamp(11px,3.2vw,17px);transform:translate(-50%,-50%)}#progressPage .gauge-scale-final{margin-top:-12px}</style><style id="ps167-harmony">
 #progressPage,#progressPage :is(h1,h2,button,strong,small,span,p,.gauge-value,.gauge-label,.gauge-scale-final,div){font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,-apple-system,sans-serif!important}
 #progressPage .gauge-value,#progressPage .gauge-value *{font-weight:950!important;letter-spacing:-.035em!important}
@@ -9916,5 +10027,33 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #merchantMode #mc-clientdetail .ps143-summary .ps176-car>span:last-child{flex:none}
 #merchantMode #mc-clientdetail #mcHistory .rnf-v648-icon.ps176-bonus{background:#e6f2ff;color:#25528c;border-radius:10px}
 #merchantMode #mc-clientdetail #mcHistory .ps176-bonus svg{width:24px!important;height:24px!important}
+}
+</style><style id="ps177">
+#rnfNotifications .erase177{border:none;background:none;color:#65758a;font-size:20px;cursor:pointer}
+@media(min-width:960px){
+html body #merchantMode.on #mc-appointments #dialog177{width:min(580px,94vw);max-height:94dvh;border:0;border-radius:22px;padding:0;margin:auto;background:white;color:#073b94;overflow:auto}
+#dialog177::backdrop{background:#102e5266}
+html body #merchantMode.on #mc-appointments #dialog177 #psRdvForm{display:block!important;box-sizing:border-box;width:100%!important;padding:20px!important;margin:0!important}
+html body #merchantMode.on #mc-appointments #dialog177 #psRdvForm .ps-v682-aside{margin-bottom:14px!important}
+html body #merchantMode.on #mc-appointments .ps-rdv-wrap>section.ps-rdv-panel:not(#psRdvForm){grid-column:1/-1!important;width:100%!important}
+html body #merchantMode.on #mc-appointments #psRdvList .ps-v691-day small,html body #merchantMode.on #mc-appointments #psRdvList .ps-v6100-title-copy small{display:none!important}
+html body #merchantMode.on #mc-appointments #psRdvList .ps-v691-day.today{background:#95c11f!important;border-color:#95c11f!important}
+html body #merchantMode.on #mc-appointments #psRdvList .ps-v691-day.today *{color:white!important;background:transparent!important}
+html body #merchantMode.on #mc-appointments #psRdvList .ps-v691-day{height:82px!important;justify-content:center!important}
+html body #merchantMode.on #mc-appointments #psRdvList .ps-v691-tabs{display:flex!important;justify-content:flex-start!important;flex-wrap:wrap;gap:8px}
+html body #merchantMode.on #mc-appointments #psRdvList .today177,html body #merchantMode.on #mc-appointments #psRdvList .search177{margin-left:auto;border:1px solid #bccfe7;border-radius:22px;padding:10px 16px;background:white;color:#073b94;font:inherit;font-size:14px}
+html body #merchantMode.on #mc-appointments #psRdvList .today177{cursor:pointer;font-weight:700}
+html body #merchantMode.on #mc-appointments #psRdvList .search177{width:min(300px,100%)}
+html body #merchantMode.on #mc-appointments #psRdvList .date177{display:flex;align-items:center;gap:18px;background:#e6f0ff;color:#073b94;font-weight:850;font-size:18px;padding:10px 16px;border-radius:10px;margin-top:12px}
+html body #merchantMode.on #mc-appointments #psRdvList .date177 small{font-size:13px;font-weight:500;color:#526b90}
+html body #merchantMode.on #mc-appointments #psRdvList .item177{display:grid!important;grid-template-columns:94px 44px minmax(0,1fr) minmax(90px,15%) 110px 96px!important;gap:10px!important;align-items:center!important;padding:14px 10px!important;border:none!important;border-bottom:1px solid #e1eaf5!important;border-radius:0!important;box-shadow:none!important;margin:0!important;overflow:visible!important}
+html body #merchantMode.on #mc-appointments #psRdvList .item177>*{grid-column:auto!important;grid-row:auto!important}
+html body #merchantMode.on #mc-appointments #psRdvList .avatar177{width:39px;height:39px;border-radius:50%;display:grid;place-items:center;background:#e5f1ff;color:#073b94;font-weight:800}
+html body #merchantMode.on #mc-appointments #psRdvList .item177 .ps-v698-garage{background:transparent!important;border:0!important;color:#073b94!important;display:flex;gap:6px;align-items:center}
+html body #merchantMode.on #mc-appointments #psRdvList .item177 .ps108-time{background:transparent!important;font-size:17px!important;color:#073b94!important}
+html body #merchantMode.on #mc-appointments #psRdvList .item177 .ps-v684-detail{overflow-wrap:anywhere;min-width:0}
+html body #merchantMode.on #mc-appointments #psRdvList .item177 .ps-v692-menu{position:relative!important;justify-self:end}
+html body #merchantMode.on #mc-appointments #psRdvList .item177 .trash177{width:auto!important} html body #merchantMode.on #mc-appointments #psRdvList .restore177{color:#073b94;background:white;border-radius:15px;border:1px solid #b1c7df;padding:8px;cursor:pointer}
+html body #merchantMode.on #mc-appointments #psRdvList .item177[hidden],html body #merchantMode.on #mc-appointments #psRdvList .date177[hidden]{display:none!important}
 }
 </style></body></html>
