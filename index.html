@@ -8066,14 +8066,14 @@ const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
 const holidays=y=>{let a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-Math.floor(b/4)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,p=h+l-7*Math.floor((a+11*h+22*l)/451)+114,e=iso(new Date(Date.UTC(y,Math.floor(p/31)-1,p%31+1)));return {[add(e,1)]:'Lundi de Pâques',[add(e,39)]:'Ascension',[add(e,50)]:'Pentecôte','01-01':'Jour de l’an','05-01':'Fête du Travail','05-08':'Victoire 1945','07-14':'Fête nationale','08-15':'Assomption','11-01':'Toussaint','11-11':'Armistice','12-25':'Noël'}};
 const glyph={new:'M4 5h16v8M4 5v15h9M8 3v5m8-5v5M4 10h16m-2 5v7m-3.5-3.5h7',sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',week:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h1m3 0h1m3 0h1M8 17h1m3 0h1',time:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',car:'M3 17v-6l3-6h12l3 6v6H3zm0-6h18M6 14h2m8 0h2M5 17v3m14-3v3',check:'M4 12l5 5L20 6',tool:'M14 6a5 5 0 0 0-5 6l-6 6 3 3 6-6a5 5 0 0 0 6-6l-3 3-3-3z',circle:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0'};
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyph[k]||glyph.circle}"/></svg>`;
-let root,dlg,epoch=0,g='',city='',gs=[],admin=false,anchor=today(),mode='3',filter='all',query='',phone=false,rows=[],immo=[],notes=[],blocks=[],statuses=[],people={},vehicles={},authors={},busy=false,drag=null,range,loading=false,stamp='',authEpoch=0;
+let root,dlg,epoch=0,g='',city='',gs=[],admin=false,anchor=today(),mode='work',filter='all',query='',phone=false,rows=[],immo=[],notes=[],blocks=[],statuses=[],people={},vehicles={},authors={},busy=false,drag=null,range,loading=false,stamp='',authEpoch=0;
 const Q=s=>root.querySelector(s),btn=(a,t,id='',cls='')=>`<button type="button" class="${cls}" data-a="${a}" data-id="${E(id)}">${t}</button>`;
 function period(){
- let first=mode==='week'?monday(anchor):mode==='month'?monday(anchor.slice(0,8)+'01'):mode==='3'?add(anchor,-1):anchor;
- let count=({week:7,month:42,'3':3,day:1,list:31})[mode];
+ let first=['work','week'].includes(mode)?monday(anchor):mode==='month'?monday(anchor.slice(0,8)+'01'):mode==='3'?add(anchor,-1):anchor;
+ let count=({work:5,week:7,month:42,'3':3,day:1,list:31})[mode];
  return {first,end:add(first,count),days:Array.from({length:count},(_,i)=>add(first,i))}
 }
-function reset(){epoch++;authEpoch++;g=city=stamp=query='';phone=busy=loading=false;mode='3';filter='all';anchor=today();dlg?.close();root?.remove();root=dlg=null;people={};vehicles={};authors={};gs=[];rows=[];immo=[];blocks=[];notes=[];statuses=[];admin=false;drag=null}
+function reset(){epoch++;authEpoch++;g=city=stamp=query='';phone=busy=loading=false;mode='work';filter='all';anchor=today();dlg?.close();root?.remove();root=dlg=null;people={};vehicles={};authors={};gs=[];rows=[];immo=[];blocks=[];notes=[];statuses=[];admin=false;drag=null}
 const active=()=>pc177()&&merchantToken&&$('mc-appointments')?.classList.contains('active');
 function mountPit(){
  if(root?.isConnected)return;
@@ -8131,33 +8131,34 @@ function paint(nt,nw){
  const metric=(a,k,n,label)=>btn(a,icon(k)+'<span><b>'+n+'</b>'+label+'</span>','','metric '+k);
  const options=(xs,sel,a)=>xs.map(([v,l])=>btn(a,l,v,v===sel?'chosen':'')).join('');
  const last=range.days.at(-1),title=mode==='month'?fr(anchor,{month:'long',year:'numeric'}):mode==='day'?fr(anchor,{weekday:'long',day:'numeric',month:'long'}):fr(range.first,{day:'numeric',month:'short'})+' – '+fr(last,{day:'numeric',month:'short',year:'numeric'});
- Q('#pitArea').innerHTML=`<div class="shell"><h1>PLANING</h1><h2>Rendez-vous</h2><div class="metrics">${btn('new',icon('new')+'Nouveau rendez-vous','','primary metric')}${metric('today','sun',nt+' RDV','Aujourd’hui')}${metric('week','week',nw+' RDV','Cette semaine')}${metric('held','car',immo.length,'Véhicules immobilisés')}</div></div>
- <div class="shell"><div class="tools"><h3>${icon('week')} Mon planning</h3>${btn('today','Aujourd’hui')}<div class="nav">${btn('prev','‹')}<label>${E(title)}<input type="date" aria-label="Aller à la date" value="${anchor}"></label>${btn('next','›')}</div>
- <div class="views">${options([['day','Jour'],['3','3 jours'],['week','Semaine'],['month','Mois'],['list','Liste']],mode,'mode')}</div></div>
+ Q('#pitArea').innerHTML=`<div class="tools top"><div><h1>PLANING</h1><h2>Rendez-vous</h2></div>${btn('today','Aujourd’hui')}<div class="nav">${btn('prev','‹')}<label>${E(title)}<input type="date" aria-label="Aller à la date" value="${anchor}"></label>${btn('next','›')}</div> <div class="views">${options([['day','Jour'],['3','3 jours'],['work','Semaine'],['week','7 jours'],['month','Mois'],['list','Liste']],mode,'mode')}</div>${btn('new','Ajouter un RDV','','primary')}${btn('block','Bloquer un créneau',anchor,'primary')}${btn('phone',phone?'Masquer les tél.':'Tél. visible')}</div> <div class="shell immobox"><div class="tools"><h3><small>À REPROGRAMMER</small> Véhicules immobilisés (${immo.length})</h3>${btn('holdPick','+ Ajouter','','primary')}</div><div class="held">${immo.map(r=>card(r,'',true)).join('')||'<small>Glissez ici un rendez-vous pour immobiliser le véhicule.</small>'}</div></div>
+<div class="shell calendar">
+
  <div class="tools sub">${options([['future','À venir'],['all','Tous'],['termine','Terminés'],['annule','Annulés'],...(admin?[['trash','Supprimés']]:[])],filter,'filter')}
- <input id="pitFind" type="search" placeholder="Nom, plaque ou téléphone" value="${E(query)}">${btn('phone',phone?'Masquer les tél.':'Téléphones')}${btn('statuses','Statuts')}${btn('refresh','↻')}</div>
+ <input id="pitFind" type="search" placeholder="Nom, plaque ou téléphone" value="${E(query)}">${btn('statuses','Statuts')}${btn('refresh','↻')}</div>
  <div id="pitBoard"></div></div>
- <div class="shell immobox"><div class="tools"><h3>${icon('car')} Véhicules immobilisés (${immo.length})</h3>${btn('holdPick','+ Immobiliser un véhicule')}</div><div class="held">${immo.map(r=>card(r,'',true)).join('')||'<small>Glissez ici un rendez-vous pour immobiliser le véhicule.</small>'}</div></div>`;
- Q('.nav input').onchange=e=>{if(e.target.value){anchor=e.target.value;load()}};
+`;
+ Q('.nav input').onchange=e=>{if(e.target.value){anchor=e.target.value;if(mode==='work'&&[0,6].includes(D(anchor).getUTCDay()))mode='day';load()}};
  Q('.nav label').onclick=e=>{if(e.target.tagName!=='INPUT')Q('.nav input').showPicker?.()};
  Q('#pitFind').oninput=e=>{query=e.target.value;board()};board()
 }
 const status=r=>statuses.find(s=>s.id===r.statut_atelier_id),stateName=r=>r.supprime_le?'Supprimé':r.immobilise?'Immobilisé':({confirme:'Confirmé',termine:'Terminé',annule:'Annulé'})[r.statut]||r.statut;
 const color=r=>r.couleur||(r.statut==='annule'?'#ad3944':r.statut==='termine'?'#717b8b':status(r)?.couleur)||'#1466d7';
 const match=r=>norm([name(people[r.client_id]),car(vehicles[r.vehicule_id]),people[r.client_id]?.telephone,r.prestation,r.motif_immobilisation,status(r)?.nom].join(' ')).includes(norm(query));
+const short=n=>({'Présent':'PR','En cours':'EC','En attente pièces':'AP','Absent':'AB'}[n]||n.slice(0,2).toUpperCase());
 function card(r,style='',held=false,compact=false){
  const block=!!r.titre,c=people[r.client_id],v=vehicles[r.vehicule_id],s=status(r),title=block?r.titre:name(c),time=hour(r.debut)+' – '+hour(r.fin);
  const info=block?(r.bloquant?'Indisponible':'Information'):r.prestation;
- return `<button type="button" class="event ${held?'hold':''} ${block?'block':''}" data-a="${block?'block':'detail'}" data-id="${E(r.id)}" draggable="${!block&&!r.supprime_le&&(held||r.statut==='confirme')}" style="--ink:${color(r)};${style}" title="${E([time,title,info,car(v),s?.nom].filter(Boolean).join(' · '))}">
- <b>${held?'':E(compact?hour(r.debut):time)+' · '}${E(title)}</b><span>${E(info)}</span>${v?'<span>'+E(car(v))+'</span>':''}${s?'<span>'+icon(s.icone)+E(s.nom)+'</span>':''}${phone&&c?.telephone?'<span>'+E(c.telephone)+'</span>':''}${held?'<span>'+E(r.motif_immobilisation||'')+'</span>':''}
+ return `<button type="button" class="event ${s&&short(s.nom)==='AB'?'absent':''} ${held?'hold':''} ${block?'block':''}" data-a="${block?'block':'detail'}" data-id="${E(r.id)}" draggable="${!block&&!r.supprime_le&&(held||r.statut==='confirme')}" style="--ink:${color(r)};${style}" title="${E([time,title,info,car(v),s?.nom].filter(Boolean).join(' · '))}">
+ <b>${held?'':E(compact?hour(r.debut):time)+' · '}${E(held&&v?.immatriculation?v.immatriculation:title)}</b>${s?'<i>'+E(short(s.nom))+'</i>':''}<span>${E([v?.immatriculation&&!held?v.immatriculation:'',info].filter(Boolean).join(' · '))}</span>${v?'<span>'+E([v.marque,v.modele].filter(Boolean).join(' '))+'</span>':''}${s?'<span>'+icon(s.icone)+E(s.nom)+'</span>':''}${phone&&c?.telephone?'<span>'+E(c.telephone)+'</span>':''}${held?'<span>'+E(r.motif_immobilisation||'')+'</span>':''}
  ${r.supprime_le?'<span>Supprimé le '+E(new Date(r.supprime_le).toLocaleString('fr-FR',{timeZone:tz}))+' '+E(authors[r.supprime_par]?.prenom||'')+'</span>':''}</button>`
 }
 const intersects=(x,k)=>day(x.debut)<=k&&day(Date.parse(x.fin)-1)>=k;
 function head(k){
  const hol=holidays(+k.slice(0,4)),label=hol[k]||hol[k.slice(5)];
- return `<div class="dayHead ${k===today()?'current':''}" data-day="${k}">${btn('day',fr(k,{weekday:'short'})+' <b>'+Number(k.slice(-2))+'</b>',k)}${label?'<small>'+label+'</small>':''}
+ return `<div class="dayHead ${k===today()?'current':''}" data-day="${k}">${btn('day',fr(k,{weekday:'short'})+' <b>'+Number(k.slice(-2))+(k===today()?'':' '+fr(k,{month:'short'}))+'</b>',k)}${label?'<small>'+label+'</small>':''}
  ${notes.filter(n=>n.jour===k).map(n=>`<button class="memo" draggable="true" style="--ink:${n.couleur}" data-a="note" data-id="${n.id}" title="${E(n.contenu)}">${E(n.contenu)}</button>`).join('')}
- ${btn('note','+ Note',k)}${btn('block','+ Plage',k)}</div>`
+ ${btn('note','+ Note',k)}</div>`
 }
 function layout(items,k,start){
  const events=items.map(x=>({x,s:day(x.debut)<k?0:mins(x.debut),e:day(x.fin)>k?1440:mins(x.fin)})).sort((a,b)=>a.s-b.s||b.e-a.e);
@@ -8199,7 +8200,7 @@ let act={},writing=0;
 function modal(title,html,save,actions={},label='Enregistrer'){
  if(!dlg.open)dlg.showModal();
  act=actions;
- dlg.innerHTML=`<form><header><h2>${E(title)}</h2>${btn('close','×')}</header>${html}<p role="alert"></p><footer>${btn('close','Fermer')}${save?'<button class="primary">'+label+'</button>':''}</footer></form>`;
+ dlg.innerHTML=`<form><header><h2>${E(title)}</h2>${btn('close','×')}</header>${html}<p role="alert"></p><footer>${btn('close',save?'Annuler':'Fermer')}${save?'<button class="primary">'+label+'</button>':''}</footer></form>`;
  dlg.scrollTop=0;dlg.querySelector('form').onsubmit=e=>{e.preventDefault();if(save&&!busy)save(Object.fromEntries(new FormData(e.target)))}
 }
 const err=s=>{if(dlg?.open)dlg.querySelector('[role=alert]').textContent=s;else alert(s)};
@@ -8241,38 +8242,64 @@ function edit(r,k=r?day(r.debut):today(),m=r?mins(r.debut):540,len=r?duration(r)
  modal(re?'Replanifier le véhicule':r?'Modifier le rendez-vous':'Nouveau rendez-vous',
  field('Client','client',r?name(person):'','text',r?'readonly':'autocomplete="off" placeholder="Nom, prénom ou code client" required')+
  '<div id="pitMatches"></div>'+field('Téléphone','tel',person?.telephone,'tel','readonly')+
- '<label>Véhicule<select name="vehicle" '+(re?'disabled':'')+'>'+option(vehicle,car(vehicles[vehicle])||'Sans véhicule',vehicle)+'</select></label>'+
- field('Plaque','plate',vehicles[vehicle]?.immatriculation,'text','readonly')+
+ field('Plaque','plate',vehicles[vehicle]?.immatriculation,'text',re?'readonly':'maxlength="20" placeholder="AB-123-CD" autocomplete="off"')+
+ '<label>Véhicule<select name="vehicle" '+(re?'disabled':'')+'>'+option(vehicle,car(vehicles[vehicle])||'Sans véhicule',vehicle)+'</select></label>'+(re?'':'<div id="newV" hidden>'+pair(field('Marque','brand','','text','maxlength="60"'),field('Modèle','model','','text','maxlength="80"'))+'<small>Ce véhicule sera ajouté à la fiche client avant la réservation.</small></div>')+
  '<label>Garage<select name="garage" '+(re?'disabled':'')+'>'+gs.map(x=>option(x.id,x.nom,r?.garage_id||g)).join('')+'</select></label>'+
  field('Intervention','service',r?.prestation,'text',re?'readonly':'required maxlength="500"')+times(k,m,len)+
- (re?'':memo('Note interne · invisible pour le client','note',r?.note_interne,10000)),
- o=>{
+ (re?'':'<details '+(r?.note_interne?'open':'')+'><summary>Note interne</summary>'+memo('Invisible pour le client','note',r?.note_interne,10000)+'</details>'),
+ async o=>{
  const d=dates(o);if(!d)return;
  if(re)return write('ps_replanifier_vehicule',{p_rdv_id:r.id,...d},r);
  if(!person)return err('Sélectionnez un client dans les résultats.');
  if(!o.service.trim())return err('Indiquez une intervention.');
  const loc=gs.find(x=>x.id===o.garage);
  if(o.garage!==g&&!confirm('Enregistrer chez '+loc.nom+' ? Le rendez-vous apparaîtra dans ce garage.'))return;
+ if(!ready)return err("Attendez le chargement des véhicules.");
+ if(o.plate.trim()&&!o.vehicle)return err('Choisissez un véhicule.');if(o.vehicle==='new'){
+ const plate=o.plate.trim().toUpperCase(),key=clean(plate);
+ if(!key)return err('Indiquez une plaque.');
+ const old=listV.find(v=>clean(v.immatriculation)===key);
+ if(old)o.vehicle=old.id;
+ else{
+ const payload={p_client_id:person.id,p_immatriculation:plate,p_marque:o.brand.trim(),p_modele:o.model.trim()};
+ busy=true;dlg.setAttribute('aria-busy','true');form.inert=true;
+ const seq=counter;
+ try{
+ const id=await api(token,'rpc/ps_ajouter_vehicule_client',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ if(!valid(seq))return;
+ if(typeof id!=='string'||!id)throw Error('Vérifiez la fiche client avant de réessayer.');
+ const v={id,immatriculation:plate,marque:payload.p_marque,modele:payload.p_modele};
+ listV.push(v);f.vehicle.add(new Option(car(v),id));f.vehicle.value=o.vehicle=id;f.vehicle.onchange();
+ Q('#newV').insertAdjacentHTML('afterend','<small class="vSaved">Véhicule ajouté à la fiche client.</small>');
+ }catch(ex){return err(ex.message)}finally{if(valid(seq)){busy=false;dlg.removeAttribute('aria-busy');form.inert=false}}
+ }
+ }
  write('ps_enregistrer_rdv_planning',{p_client_id:person.id,p_garage_id:o.garage,p_prestation:o.service,p_note_interne:o.note,p_vehicule_id:o.vehicle||null,p_rdv_id:r?.id||null,p_version:r?.updated_at||null,...d},r)
  },{},re?'Replanifier':r?'Enregistrer':'Créer le RDV');
  const form=dlg.querySelector('form'),f=form.elements,out=Q('#pitMatches');
+ let ready=false,listV=[];const clean=v=>(v||'').toUpperCase().replace(/[\s-]/g,'');
+ function toggle(){Q('#newV').hidden=f.vehicle.value!=='new'}
+ if(!re)f.plate.disabled=true; if(!re)f.plate.oninput=()=>{
+ const key=clean(f.plate.value),v=listV.find(x=>key&&clean(x.immatriculation)===key);
+ f.vehicle.value=v?v.id:key?'new':'';toggle()
+ };
  f.date.onchange=()=>{if(f.date.value)f.endDate.value=add(f.date.value,Math.floor((m+len)/1440))};
  const valid=i=>i===counter&&dlg?.open&&form.isConnected&&merchantToken===token;
  async function choose(c){
- const i=++counter;person=c;f.client.value=name(c);f.tel.value=c.telephone||'';out.replaceChildren();
+ const i=++counter;person=c;f.client.value=name(c);f.tel.value=c.telephone||'';out.replaceChildren();ready=false;listV=[];
  if(re)return;
  try{
  const vs=await api(token,'vehicules?select=id,marque,modele,immatriculation&client_id=eq.'+c.id);
  if(!valid(i))return;
  if(r&&vehicle&&!vs.some(x=>x.id===vehicle))throw Error('Véhicule non accessible. Actualisez la fiche client.');
  const sel=vehicle||(!r&&vs.length===1?vs[0].id:'');
- f.vehicle.innerHTML=option('','Sans véhicule',sel)+vs.map(v=>option(v.id,car(v)||'Véhicule',sel)).join('');
- f.vehicle.onchange=()=>{f.plate.value=vs.find(v=>v.id===f.vehicle.value)?.immatriculation||''};f.vehicle.onchange()
+ f.vehicle.innerHTML=option('','Sans véhicule',sel)+vs.map(v=>option(v.id,car(v)||'Véhicule',sel)).join('')+option('new','+ Ajouter un véhicule',sel);listV=vs;ready=true;f.plate.disabled=false;
+ f.vehicle.onchange=()=>{f.plate.value=vs.find(v=>v.id===f.vehicle.value)?.immatriculation||'';toggle()};f.vehicle.onchange()
  }catch(x){if(valid(i))err(x.message)}
  }
  if(person)choose(person);
  if(!r)f.client.oninput=()=>{
- clearTimeout(timer);const i=++counter;person=null;f.tel.value=f.plate.value='';f.vehicle.replaceChildren();out.replaceChildren();
+ clearTimeout(timer);const i=++counter;ready=false;listV=[];Q('#newV').hidden=true;f.brand.value=f.model.value='';person=null;f.tel.value=f.plate.value='';f.vehicle.replaceChildren();out.replaceChildren();
  const term=f.client.value.trim().replace(/[^\p{L}\d -]/gu,'');if(term.length<2)return;
  timer=setTimeout(async()=>{try{
  const clauses=term.split(/\s+/).slice(0,4).map(w=>'or(nom.ilike.*'+encodeURIComponent(w)+'*,prenom.ilike.*'+encodeURIComponent(w)+'*)');
@@ -8285,7 +8312,7 @@ function edit(r,k=r?day(r.debut):today(),m=r?mins(r.debut):540,len=r?duration(r)
 }
 function note(n,k=n?.jour||today()){
  const data={p_garage_id:g,p_note_id:n?.id||null,p_version:n?.updated_at||null};
- modal('Note journalière',pair(field('Jour','date',k,'date','required'),field('Couleur','color',n?.couleur||'#1759a7','color'))+memo('Note interne','body',n?.contenu,1000)+(n?btn('remove','Supprimer','','danger'):''),
+ modal(n?'Modifier la note':'Ajouter une note','<small>Ajoutez une information visible sur cette journée dans le planning.</small>'+memo('Note journée','body',n?.contenu,1000)+field('Date','date',k,'date','required')+'<div class="palette">Couleur de la note<br>'+['#2563eb','#16a34a','#f97316','#dc2626','#7c3aed','#64748b'].map(c=>'<button type="button" aria-label="'+c+'" style="background:'+c+'" data-a="swatch" data-id="'+c+'" class="'+(c===(n?.couleur||'#2563eb')?'picked':'')+'"></button>').join('')+'<input aria-label="Autre couleur" type="color" name="color" value="'+E(n?.couleur||'#2563eb')+'"></div>'+(n?btn('remove','Supprimer','','danger'):''),
  o=>write('ps_gerer_note_planning',{...data,p_action:n?'modifier':'creer',p_jour:o.date,p_couleur:o.color,p_contenu:o.body}),
  {remove:()=>confirm('Supprimer cette note ?')&&write('ps_gerer_note_planning',{...data,p_action:'supprimer'})})
 }
@@ -8310,7 +8337,7 @@ function detail(r){
  const action=(a,l,c='')=>btn(a,l,'',c);
  modal(name(p),`<b>${E(fr(day(r.debut),{weekday:'long',day:'numeric',month:'long',year:'numeric'}))} · ${hour(r.debut)} – ${hour(r.fin)}</b><p>${E(p?.telephone)}<br>${E(car(v))}</p><p>${E(r.prestation)} · ${E(stateName(r))}</p>
  ${r.note_interne?'<p>Note interne · '+E(r.note_interne)+'</p>':''}${r.immobilise?'<p>Depuis le '+E(new Date(r.immobilise_le).toLocaleDateString('fr-FR'))+' · '+E(r.motif_immobilisation)+'</p>':''}
- ${trash?'':`<label>Statut atelier<select name="state">${option('','Sans statut',r.statut_atelier_id)}${statuses.filter(s=>s.actif||s.id===r.statut_atelier_id).map(s=>option(s.id,s.nom,r.statut_atelier_id)).join('')}</select></label>${action('assign','Appliquer le statut')}`}
+ ${trash?'':`<div class="switch">${btn('tab','Statuts véhicules','base','chosen')}${btn('tab','Statuts personnalisés','custom')}</div><div class="badges">${['Présent','En cours','En attente pièces','Absent'].map((n,i)=>{const a=statuses.find(x=>norm(x.nom)===norm(n)&&x.actif);return '<button type="button" data-a="preset" data-id="'+n+'" style="--ink:'+(a?.couleur||['#16a34a','#f97316','#dc2626','#7c3aed'][i])+'" class="'+(a&&a.id===r.statut_atelier_id?'chosen':'')+'"><i>'+short(n)+'</i>'+n+'</button>'}).join('')}</div><div id="custom180" hidden><label>Statut atelier<select name="state">${option('','Sans statut',r.statut_atelier_id)}${statuses.filter(s=>s.actif||s.id===r.statut_atelier_id).map(s=>option(s.id,s.nom,r.statut_atelier_id)).join('')}</select></label>${action('assign','Appliquer le statut')}</div>`}
  <div class="actions">${trash?'':r.immobilise?action('edit','Replanifier','primary'):r.statut==='confirme'?action('edit','Modifier','primary')+action('hold','Immobiliser')+action('finish','Terminer')+action('cancel','Annuler le RDV','danger'):action('confirm','Confirmer à nouveau')}
  ${admin?action('trash',trash?'Restaurer':'Supprimer',trash?'primary':'danger'):''}</div>`,null,{
  edit:()=>r.immobilise?edit(r,today(),540):edit(r),hold:()=>hold(r),assign:()=>write('ps_attribuer_statut_atelier',{p_rdv_id:r.id,p_statut_id:dlg.querySelector('select').value||null},r),
@@ -8325,6 +8352,13 @@ function click(e){
  const {a,id}=b.dataset,rdv=()=>[...rows,...immo].find(x=>x.id===id);
  if(dlg.contains(b)&&Object.hasOwn(act,a))return act[a]();
  switch(a){
+ case 'swatch':Q('input[name=color]').value=id;Q('.picked')?.classList.remove('picked');b.classList.add('picked');return;
+ case 'tab':Q('.badges').hidden=id==='custom';Q('#custom180').hidden=id!=='custom';dlg.querySelectorAll('.switch button').forEach(x=>x.classList.toggle('chosen',x===b));return;
+ case 'preset':{
+ const s=statuses.find(x=>norm(x.nom)===norm(id)&&x.actif);
+ if(s){Q('select[name=state]').value=s.id;return act.assign()}
+ if(!admin)return err('Demandez au responsable de créer ce statut.');
+ statusEdit();Q('input[name=title]').value=id;Q('input[name=color]').value=b.style.getPropertyValue('--ink');return}
  case 'close':return dlg.close();
  case 'new':return edit(null,id||today());
  case 'note':return id.length===10?note(null,id):note(notes.find(x=>x.id===id));
@@ -8342,8 +8376,8 @@ function click(e){
  case 'prev':case 'next':{
  const n=a==='prev'?-1:1;
  if(mode==='month'){let d=D(anchor.slice(0,8)+'01');d.setUTCMonth(d.getUTCMonth()+n);anchor=iso(d)}
- else anchor=add(anchor,n*range.days.length);break}
- case 'today':anchor=today();mode='day';filter='all';query='';break;
+ else anchor=add(anchor,n*(mode==='work'?7:range.days.length));break}
+ case 'today':anchor=today();if(mode==='work'&&[0,6].includes(D(anchor).getUTCDay()))mode='day';filter='all';query='';break;
  case 'week':anchor=today();mode='week';filter='all';query='';break;
  case 'day':anchor=id;mode='day';break;
  case 'mode':mode=id;if(filter==='trash')filter='all';break;
@@ -10103,7 +10137,7 @@ window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.de
 #psFlipBack .ps161-service .ps161-title{display:inline-block;}
 #psFlipBack .ps161-description{font-weight:750;font-size:clamp(14px,4.8cqw,38px);line-height:1.15;margin-top:5px;overflow-wrap:anywhere;max-height:2.3em;overflow:auto;}
 </style>
-<!-- V6.179 TEST -->
+<!-- V6.180 TEST -->
 <style id="ps165-gauge">#progressPage .gauge-visual{aspect-ratio:560/360!important;margin:12px auto 0}#progressPage .gauge-value{top:48%!important}#progressPage .gauge-label{font-size:clamp(11px,3.2vw,17px);transform:translate(-50%,-50%)}#progressPage .gauge-scale-final{margin-top:-12px}</style><style id="ps167-harmony">
 #progressPage,#progressPage :is(h1,h2,button,strong,small,span,p,.gauge-value,.gauge-label,.gauge-scale-final,div){font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,-apple-system,sans-serif!important}
 #progressPage .gauge-value,#progressPage .gauge-value *{font-weight:950!important;letter-spacing:-.035em!important}
@@ -10486,5 +10520,47 @@ html body #merchantMode.on #mc-appointments:has(#pit179)>.ps-rdv-wrap{display:no
 #pit179 .wait{padding:32px}
 @media(max-width:1180px){#pit179 .metrics{grid-template-columns:repeat(2,1fr)}#pit179 .metric{min-height:85px!important}}
 }
+
+
+#merchantMode #mc-appointments #pit179{--blue:#2563eb;--line:#e6e9ee;color:#111827;font-family:Inter,system-ui,sans-serif}
+#pit179 .shell{background:white;border:1px solid var(--line);box-shadow:0 9px 26px #14244109;border-radius:22px;padding:14px}
+#pit179 .top{justify-content:flex-start;margin:12px 0 20px}
+#pit179 .top>div:first-child{margin-right:auto}
+#pit179 .top h1,#pit179 .immobox h3 small{display:block;color:var(--blue);font-size:11px;font-weight:900;letter-spacing:1.6px}
+#pit179 .top h2,#pit179 dialog h2{color:#101828;font-size:25px;letter-spacing:-1px;font-weight:950}
+#pit179 .immobox h3{display:block;font-size:19px;color:#101828}
+#pit179 .held{padding:0;border:none;align-items:center;color:#64748b}
+#pit179 .tools button,#pit179 dialog button{border-radius:12px;padding:9px 11px;font-size:12px;font-weight:800;box-shadow:0 3px 10px #17263c07}
+#pit179 .views,#pit179 .switch{background:#f1f4f8;border:0;border-radius:12px;padding:3px}
+#pit179 .views .chosen,#pit179 .switch .chosen{background:white;color:#101828;box-shadow:0 2px 6px #0001}
+#pit179 .nav label{font-size:13px}
+#pit179 .dayHead button[data-a=day]{display:block;text-transform:uppercase;font-size:11px;color:#64748b;height:66px}
+#pit179 .dayHead b{display:block;margin:7px auto 0;color:#101828;font-size:12px}
+#pit179 .current b{background:#2563eb;color:#fff;border-radius:50%;width:29px;line-height:29px}
+#pit179 .current b:after{display:none}
+#pit179 .dayHead button[data-a=note]{display:block;width:100%;margin:4px auto;min-height:30px;border:1px dashed #d3dae4;border-radius:3px;color:var(--blue);text-align:center}
+#pit179 .dayHead button.memo{color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 45%,white);font-weight:850;text-transform:uppercase}
+#pit179 .col{background:repeating-linear-gradient(#e7eaed 0 1px,transparent 1px 84px)}
+#pit179 button.event:not(.block){position:relative;border:1px solid color-mix(in srgb,var(--ink) 52%,white);border-radius:13px;background:color-mix(in srgb,var(--ink) 7%,white);color:#182234;padding:5px 7px;text-align:left}
+#pit179 .col button.event:not(.block){position:absolute;font-size:11px}
+#pit179 .event i,#pit179 .badges i{background:var(--ink);color:white;border-radius:20px;padding:3px 6px;font:900 10px system-ui}
+#pit179 .event i{position:absolute;right:4px;bottom:4px}
+#pit179 button.event.absent{background:repeating-linear-gradient(135deg,#faf7ff 0 8px,#eee7ff 8px 9px)}
+#pit179 dialog{width:min(415px,95vw);color:#111827;border-radius:24px}
+#pit179 dialog::backdrop{background:#10182855;backdrop-filter:blur(4px)}
+#pit179 dialog :is(input:not([type=checkbox]),textarea,select){border-radius:13px;border:1px solid #e1e5eb;color:#101828;background:white;padding:9px 12px;font-weight:650}
+#pit179 dialog footer{display:grid;grid-template-columns:1fr 1fr}
+#pit179 dialog footer button{height:44px;font-size:14px}
+#pit179 dialog footer button:first-child{background:#f3f6fa;color:#445066;border:0}
+#pit179 dialog .pair:has(input[type=time]),#pit179 .palette{border:1px solid #e5e7eb;padding:12px;border-radius:16px;box-shadow:0 4px 14px #00000008}
+#pit179 dialog .pair label,#pit179 .palette{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#2563eb}
+#pit179 dialog .pair input{font-size:14px;text-transform:none;letter-spacing:0;background:#f8fafc}
+#pit179 .palette button,#pit179 .palette input[type=color]{min-height:28px;width:28px;height:28px;padding:0;border-radius:8px;margin:6px 5px 0 0;vertical-align:middle}
+#pit179 .palette .picked{outline:2px solid #172337;outline-offset:1px}
+#pit179 .badges,#pit179 .switch{display:flex;gap:4px}
+#pit179 .badges button,#pit179 .switch button{flex:1;padding:9px 3px;font-size:11px}
+#pit179 .badges button{flex-direction:column;background:#f8fafc;color:#101828}
+#pit179 .badges button.chosen{border-color:var(--ink)}
+#pit179 dialog [hidden],#pit179 dialog p:empty,#pitMatches:empty{display:none}
 
 </style></body></html>
