@@ -8146,14 +8146,15 @@ ${btn('holdPick',icon('car')+'<strong>Immobiliser un véhicule</strong>','','til
  Q('.nav label').onclick=e=>{if(e.target.tagName!=='INPUT')Q('.nav input').showPicker?.()};
  Q('#pitFind').oninput=e=>{query=e.target.value;board()};board()
 }
-const status=r=>statuses.find(s=>s.id===r.statut_atelier_id),stateName=r=>r.supprime_le?'Supprimé':r.immobilise?'Immobilisé':({confirme:'Confirmé',termine:'Terminé',annule:'Annulé'})[r.statut]||r.statut;
-const color=r=>r.couleur||(r.statut==='annule'?'#ad3944':r.statut==='termine'?'#717b8b':status(r)?.couleur)||'#1466d7';
+const stateId=r=>r.statut_atelier_id??r.planning_statut_id??r.statut_planning_id??r.statut_id??null;
+const status=r=>statuses.find(s=>s.id===stateId(r)),stateName=r=>r.supprime_le?'Supprimé':r.immobilise?'Immobilisé':({confirme:'Confirmé',termine:'Terminé',annule:'Annulé'})[r.statut]||r.statut;
+const color=r=>status(r)?.couleur||r.couleur||(r.statut==='annule'?'#ad3944':r.statut==='termine'?'#717b8b':status(r)?.couleur)||'#1466d7';
 const match=r=>norm([name(people[r.client_id]),car(vehicles[r.vehicule_id]),people[r.client_id]?.telephone,r.prestation,r.motif_immobilisation,status(r)?.nom].join(' ')).includes(norm(query));
 const short=n=>({'Présent':'PR','En cours':'EC','En attente pièces':'AP','Absent':'AB'}[n]||n.slice(0,2).toUpperCase());
 function card(r,style='',held=false,compact=false){
  const block=!!r.titre,c=people[r.client_id],v=vehicles[r.vehicule_id],s=status(r),title=block?r.titre:name(c),time=hour(r.debut)+' – '+hour(r.fin);
  const info=block?(r.bloquant?'Indisponible':'Information'):r.prestation;
- return `<button type="button" class="event ${s&&short(s.nom)==='AB'?'absent':''} ${held?'hold':''} ${block?'block':''}" data-a="${block?'block':'detail'}" data-id="${E(r.id)}" draggable="${!block&&!r.supprime_le&&(held||r.statut==='confirme')}" style="--ink:${color(r)};${style}" title="${E([time,title,info,car(v),s?.nom].filter(Boolean).join(' · '))}">
+ return `<button type="button" class="event ${s?'marked186':''} ${s&&short(s.nom)==='AB'?'absent':''} ${held?'hold':''} ${block?'block':''}" data-a="${block?'block':'detail'}" data-id="${E(r.id)}" draggable="${!block&&!r.supprime_le&&(held||r.statut==='confirme')}" style="--ink:${color(r)};${style}" title="${E([time,title,info,car(v),s?.nom].filter(Boolean).join(' · '))}">
  <b>${held?'':E(compact?hour(r.debut):time)+' · '}${E(held&&v?.immatriculation?v.immatriculation:title)}</b>${s?'<i>'+E(short(s.nom))+'</i>':''}<span>${E([v?.immatriculation&&!held?v.immatriculation:'',info].filter(Boolean).join(' · '))}</span>${v?'<span>'+E([v.marque,v.modele].filter(Boolean).join(' '))+'</span>':''}${s?'<span>'+icon(s.icone)+E(s.nom)+'</span>':''}${phone&&c?.telephone?'<span>'+E(c.telephone)+'</span>':''}${held?'<span>'+E(r.motif_immobilisation||'')+'</span>':''}
  ${r.supprime_le?'<span>Supprimé le '+E(new Date(r.supprime_le).toLocaleString('fr-FR',{timeZone:tz}))+' '+E(authors[r.supprime_par]?.prenom||'')+'</span>':''}</button>`
 }
@@ -8447,10 +8448,16 @@ function statusEdit(s){
  modal('Statut atelier',field('Nom','title',s?.nom,'text','required maxlength="60" list="examples179"')+'<datalist id="examples179">'+['Présent','En cours','En attente pièces','Parti','Absent','Pièces reçues','Véhicule prêt'].map(x=>option(x,x)).join('')+'</datalist>'+field('Couleur','color',s?.couleur||'#073b94','color')+'<label>Icône<select name="symbol">'+Object.entries({circle:'Cercle',car:'Véhicule',tool:'Clé',time:'Horloge',check:'Validé',week:'Calendrier',sun:'Soleil'}).map(([v,l])=>option(v,l,s?.icone)).join('')+'</select></label><label><input type="checkbox" name="active" '+(s?.actif===false?'':'checked')+'> Actif</label>',
  o=>write('ps_gerer_statut_atelier',{p_garage_id:g,p_statut_id:s?.id||null,p_nom:o.title,p_icone:o.symbol,p_couleur:o.color,p_actif:!!o.active}))
 }
+function assign186(r,id){
+ return write('ps_attribuer_statut_atelier',{p_rdv_id:r.id,p_statut_id:id},r,async()=>{
+ const fresh=await api(merchantToken,'rendez_vous_fidelite?select=*&id=eq.'+r.id+'&garage_id=eq.'+g);
+ if(!fresh?.[0]||stateId(fresh[0])!==id)throw Error('Le statut n’a pas été confirmé par le serveur. Actualisez le planning.');
+ })
+}
 function hold(r){
  const future=r.statut==='confirme'&&Date.parse(r.debut)>Date.now();
- modal('Immobiliser le véhicule','<b>'+E(name(people[r.client_id]))+' · '+E(car(vehicles[r.vehicule_id]))+'</b>'+memo('Motif interne','reason','',1000)+(future?'<p class="danger">Le rendez-vous futur sera annulé et le client recevra une notification.</p>':''),
- o=>{if(!future||confirm('Confirmer l’annulation du rendez-vous client ?'))write('ps_immobiliser_vehicule',{p_rdv_id:r.id,p_motif:o.reason,p_confirmer_annulation:future},r)}, {},'Immobiliser')
+ modal('Immobiliser le véhicule','<b>'+E(name(people[r.client_id]))+' · '+E(car(vehicles[r.vehicule_id]))+'</b>'+memo('Motif interne','reason','',1000)+(future?'<p class="danger">Le créneau sera libéré sans notification au client. Le secrétariat gère le suivi.</p>':''),
+ o=>{if(!future||confirm('Immobiliser le véhicule et libérer le créneau sans avertir le client ?'))write('ps_immobiliser_vehicule_silencieux',{p_rdv_id:r.id,p_motif:o.reason,p_confirmer_annulation:future},r)}, {},'Immobiliser')
 }
 function detail(r){
  const p=people[r.client_id],v=vehicles[r.vehicule_id],trash=!!r.supprime_le;
@@ -8458,10 +8465,11 @@ function detail(r){
  const action=(a,l,c='')=>btn(a,l,'',c);
  modal(name(p),`<b>${E(fr(day(r.debut),{weekday:'long',day:'numeric',month:'long',year:'numeric'}))} · ${hour(r.debut)} – ${hour(r.fin)}</b><p>${E(p?.telephone)}<br>${E(car(v))}</p><p>${E(r.prestation)} · ${E(stateName(r))}</p>
  ${r.note_interne?'<p>Note interne · '+E(r.note_interne)+'</p>':''}${r.immobilise?'<p>Depuis le '+E(new Date(r.immobilise_le).toLocaleDateString('fr-FR'))+' · '+E(r.motif_immobilisation)+'</p>':''}
- ${trash?'':`<div class="switch">${btn('tab','Statuts véhicules','base','chosen')}${btn('tab','Statuts personnalisés','custom')}</div><div class="badges">${['Présent','En cours','En attente pièces','Absent'].map((n,i)=>{const a=statuses.find(x=>norm(x.nom)===norm(n)&&x.actif);return '<button type="button" data-a="preset" data-id="'+n+'" style="--ink:'+(a?.couleur||['#16a34a','#f97316','#dc2626','#7c3aed'][i])+'" class="'+(a&&a.id===r.statut_atelier_id?'chosen':'')+'"><i>'+short(n)+'</i>'+n+'</button>'}).join('')}</div><div id="custom180" hidden><label>Statut atelier<select name="state">${option('','Sans statut',r.statut_atelier_id)}${statuses.filter(s=>s.actif||s.id===r.statut_atelier_id).map(s=>option(s.id,s.nom,r.statut_atelier_id)).join('')}</select></label>${action('assign','Appliquer le statut')}${admin?action('statuses','Gérer les statuts'):''}</div>`}
  <div class="actions">${trash?'':r.immobilise?action('edit','Replanifier','primary'):r.statut==='confirme'?action('edit','Modifier','primary')+action('hold','Immobiliser')+action('finish','Terminer')+action('cancel','Annuler le RDV','danger'):action('confirm','Confirmer à nouveau')}
- ${admin?action('trash',trash?'Restaurer':'Supprimer',trash?'primary':'danger'):''}</div>`,null,{
- edit:()=>r.immobilise?edit(r,today(),540):edit(r),hold:()=>hold(r),assign:()=>write('ps_attribuer_statut_atelier',{p_rdv_id:r.id,p_statut_id:dlg.querySelector('select').value||null},r),
+ ${admin?action('trash',trash?'Restaurer':'Supprimer',trash?'primary':'danger'):''}</div>
+ ${trash?'':`<div class="switch">${btn('tab','Statuts véhicules','base','chosen')}${btn('tab','Statuts personnalisés','custom')}</div><div class="badges">${['Présent','En cours','En attente pièces','Absent'].map((n,i)=>{const a=statuses.find(x=>norm(x.nom)===norm(n)&&x.actif);return '<button type="button" data-a="preset" data-id="'+n+'" style="--ink:'+(a?.couleur||['#16a34a','#f97316','#dc2626','#7c3aed'][i])+'" class="'+(a&&a.id===stateId(r)?'chosen':'')+'"><i>'+short(n)+'</i>'+n+'</button>'}).join('')}</div><div id="custom180" hidden><label>Statut atelier<select name="state">${option('','Sans statut',stateId(r))}${statuses.filter(s=>s.actif||s.id===stateId(r)).map(s=>option(s.id,s.nom,stateId(r))).join('')}</select></label>${action('assign','Appliquer le statut')}${admin?action('statuses','Gérer les statuts'):''}</div>`}
+`,null,{
+ edit:()=>r.immobilise?edit(r,today(),540):edit(r),hold:()=>hold(r),assign:()=>assign186(r,dlg.querySelector('select').value||null),preset186:id=>assign186(r,id),
  finish:()=>transition('termine','Marquer le rendez-vous comme terminé ?'),cancel:()=>transition('annule','Annuler le rendez-vous et avertir le client ?'),confirm:()=>transition('confirme','Confirmer à nouveau ce rendez-vous ?'),
  trash:()=>confirm((trash?'Restaurer':'Supprimer')+' ce rendez-vous ?'+(r.statut==='confirme'&&Date.parse(r.debut)>Date.now()?' Le client sera averti.':''))&&write('ps_corbeille_rendez_vous',{p_rdv_id:r.id,p_supprimer:!trash},r)
  })
@@ -8477,9 +8485,17 @@ function click(e){
  case 'tab':Q('.badges').hidden=id==='custom';Q('#custom180').hidden=id!=='custom';dlg.querySelectorAll('.switch button').forEach(x=>x.classList.toggle('chosen',x===b));return;
  case 'preset':{
  const s=statuses.find(x=>norm(x.nom)===norm(id)&&x.actif);
- if(s){Q('select[name=state]').value=s.id;return act.assign()}
+ if(s)return act.preset186(s.id);
  if(!admin)return err('Demandez au responsable de créer ce statut.');
- statusEdit();Q('input[name=title]').value=id;Q('input[name=color]').value=b.style.getPropertyValue('--ink');return}
+ const apply=act.preset186,garage=g,t=merchantToken;
+ const prior=statuses.find(x=>norm(x.nom)===norm(id));
+ if(!confirm((prior?'Réactiver':'Créer')+' et appliquer le statut « '+id+' » à ce rendez-vous ?'))return;
+ return write('ps_gerer_statut_atelier',{p_garage_id:g,p_statut_id:prior?.id||null,p_nom:id,p_icone:prior?.icone||'circle',p_couleur:b.style.getPropertyValue('--ink').trim(),p_actif:true},null,async()=>{
+ const available=await pages(t,'planning_statuts?select=*&garage_id=eq.'+garage+'&order=ordre,nom,id');
+ const created=available.find(x=>x.garage_id===garage&&x.actif&&norm(x.nom)===norm(id));
+ if(!created||t!==merchantToken||g!==garage||!dlg.open)throw Error('Statut non confirmé. Actualisez le planning.');
+ statuses=available;busy=false;await apply(created.id);if(dlg.open)throw Error(Q('[role=alert]').textContent||'Statut non appliqué.');
+ })}
  case 'close':return dlg.close();
  case 'new':return edit(null,id||today());
  case 'note':return id.length===10?note(null,id):note(notes.find(x=>x.id===id));
@@ -10258,7 +10274,7 @@ window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.de
 #psFlipBack .ps161-service .ps161-title{display:inline-block;}
 #psFlipBack .ps161-description{font-weight:750;font-size:clamp(14px,4.8cqw,38px);line-height:1.15;margin-top:5px;overflow-wrap:anywhere;max-height:2.3em;overflow:auto;}
 </style>
-<!-- V6.185 TEST -->
+<!-- V6.186 TEST -->
 <style id="ps165-gauge">#progressPage .gauge-visual{aspect-ratio:560/360!important;margin:12px auto 0}#progressPage .gauge-value{top:48%!important}#progressPage .gauge-label{font-size:clamp(11px,3.2vw,17px);transform:translate(-50%,-50%)}#progressPage .gauge-scale-final{margin-top:-12px}</style><style id="ps167-harmony">
 #progressPage,#progressPage :is(h1,h2,button,strong,small,span,p,.gauge-value,.gauge-label,.gauge-scale-final,div){font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,-apple-system,sans-serif!important}
 #progressPage .gauge-value,#progressPage .gauge-value *{font-weight:950!important;letter-spacing:-.035em!important}
@@ -10741,4 +10757,10 @@ html body #merchantMode.on .mc-wrap:has(#mc-appointments.active #pit179){max-wid
 #pit179 #side185 b{font-size:12px}
 #pit179 :is(#last185,.old185){white-space:pre-wrap;overflow-wrap:anywhere;max-height:135px;overflow:auto;background:#fff7e2;border-radius:10px;padding:12px;font-size:13px}
 #pit179 #side185 textarea{min-height:145px;resize:vertical}
-}</style></body></html>
+}</style><style>#pit179 .pitGrid .col,#pit179 .pitGrid .col button.event,#pit179 .held .event,#pit179 button.memo{cursor:pointer!important}
+#pit179 button.event.marked186:not(.block){background-color:color-mix(in srgb,var(--ink) 15%,white)!important;border-color:var(--ink)!important;border-left:4px solid var(--ink)!important}
+#pit179 button.event.marked186 i{background:var(--ink)!important;top:3px;bottom:auto}
+#pit179 button.event.marked186 b{padding-right:29px}
+#pit179 .badges button.chosen{box-shadow:0 0 0 2px var(--ink)}
+#pit179 dialog .actions:has(+.switch){padding-bottom:12px;border-bottom:1px solid #e1e7ef}
+</style></body></html>
