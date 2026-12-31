@@ -3217,7 +3217,7 @@ const old=window.merchantView;window.merchantView=function(name){old(name);setTi
  window.addEventListener('load',()=>setTimeout(init,120),{once:true});
 })();
 </script>
-\n<style id="merchant-polish-20261001">\n/* Corrections validées : header partout, respiration, cartes sans flèches. */\n#merchantMode .mc-validated-cards .mc-visual-chevron{display:none!important}\n#merchantMode .mc-validated-cards .mc-quick{padding-bottom:22px!important}\n#merchantMode .mc-swipe-menu{margin-bottom:24px!important}\n#merchantMode #mc-dashboard .mc-home-overview{margin-top:8px!important;margin-bottom:24px!important}\n/* Le header client reste visible aussi dans les sous-pages commerçant. */\n#merchantMode.mc-secondary-page .mc-client-header{display:flex!important}\n#merchantMode.mc-secondary-page .mc-wrap{padding-top:28px!important}\n#merchantMode.mc-secondary-page .mc-swipe-menu{display:flex!important;margin-bottom:26px!important}\n/* Les sous-pages n'ont plus besoin d'un deuxième faux header : on garde seulement retour + titre. */\n#merchantMode.mc-secondary-page .mc-subnav{margin-top:2px!important}\n/* Activité récente supprimée du tableau de bord. */\n#merchantMode #mc-dashboard .mc-activity,\n#merchantMode #mc-dashboard .mc-home-heading-row.activity-heading,\n#merchantMode #mc-dashboard .mc-home-underline.activity-underline{display:none!important}\n</style>\n<script id="merchant-polish-script-20261001">\n(function(){\n function clean(){\n   document.querySelectorAll('#merchantMode .mc-validated-cards .mc-visual-chevron').forEach(function(x){x.remove()});\n   var dash=document.getElementById('mc-dashboard'); if(!dash)return;\n   var activity=dash.querySelector('.mc-activity');\n   if(activity){\n     var underline=activity.previousElementSibling;\n     var heading=underline&&underline.previousElementSibling;\n     if(heading&&heading.classList.contains('mc-home-heading-row')) heading.remove();\n     if(underline&&underline.classList.contains('mc-home-underline')) underline.remove();\n     activity.remove();\n   }\n }\n if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(clean,0);setTimeout(clean,250)});\n else {setTimeout(clean,0);setTimeout(clean,250)}\n})();\n</script>\n
+\n<style id="merchant-polish-20261001">\n/* Corrections validées : header partout, respiration, cartes sans flèches. */\n#merchantMode .mc-validated-cards .mc-visual-chevron{display:none!important}\n#merchantMode .mc-validated-cards .mc-quick{padding-bottom:22px!important}\n#merchantMode .mc-swipe-menu{margin-bottom:24px!important}\n#merchantMode #mc-dashboard .mc-home-overview{margin-top:8px!important;margin-bottom:24px!important}\n/* Le header client reste visible aussi dans les sous-pages commerçant. */\n#merchantMode.mc-secondary-page .mc-client-header{display:flex!important}\n#merchantMode.mc-secondary-page .mc-wrap{padding-top:28px!important}\n#merchantMode.mc-secondary-page .mc-swipe-menu{display:flex!important;margin-bottom:26px!important}\n/* Les sous-pages n'ont plus besoin d'un deuxième faux header : on garde seulement retour + titre. */\n#merchantMode.mc-secondary-page .mc-subnav{margin-top:2px!important}\n/* Activité récente supprimée du tableau de bord. */\n#merchantMode #mc-dashboard .mc-activity,\n#merchantMode #mc-dashboard .mc-home-heading-row.activity-heading,\n#merchantMode #mc-dashboard .mc-home-underline.activity-underline{display:none!important}\n</style>\n<script type="text/plain" id="merchant-polish-script-20261001">\n(function(){\n function clean(){\n   document.querySelectorAll('#merchantMode .mc-validated-cards .mc-visual-chevron').forEach(function(x){x.remove()});\n   var dash=document.getElementById('mc-dashboard'); if(!dash)return;\n   var activity=dash.querySelector('.mc-activity');\n   if(activity){\n     var underline=activity.previousElementSibling;\n     var heading=underline&&underline.previousElementSibling;\n     if(heading&&heading.classList.contains('mc-home-heading-row')) heading.remove();\n     if(underline&&underline.classList.contains('mc-home-underline')) underline.remove();\n     activity.remove();\n   }\n }\n if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(clean,0);setTimeout(clean,250)});\n else {setTimeout(clean,0);setTimeout(clean,250)}\n})();\n</script>\n
 <style id="merchant-home-kpi-compact-final-20261001">
 /* Accueil commerçant validé : 3 indicateurs compacts + 4 cartes principales. */
 #merchantMode #mc-dashboard .mc-home-overview{display:none!important}
@@ -5193,7 +5193,7 @@ function getGarage(){return garageList.find(g=>g.ville?.toLowerCase()===selected
 async function load(){if(!token)return;garage=getGarage();if(!garage){clearStats();status('Aucun accès au garage '+selectedCity()+'.');return}status('Actualisation des données de '+garage.nom+'…');try{
 const gid=encodeURIComponent(garage.id);
 const [accounts,ops,infos]=await Promise.all([
-request('/rest/v1/comptes_fidelite?select=id,solde_points,created_at,clients(id,prenom,nom,code_client)&garage_id=eq.'+gid+'&order=created_at.desc&limit=1000'),
+request('/rest/v1/rpc/ps_rnf_comptes_187?p_garage_id='+gid+'&created_at=not.is.null&order=created_at.desc&limit=1000'),
 request('/rest/v1/operations_fidelite?select=id,type_operation,created_at,compte_id,comptes_fidelite!inner(garage_id)&comptes_fidelite.garage_id=eq.'+gid+'&order=created_at.desc&limit=1000'),
 request('/rest/v1/infos?select=id,titre,contenu,created_at,publie&garage_id=eq.'+gid+'&order=created_at.desc&limit=6')]);
 const today=new Date().toLocaleDateString('en-CA');const todays=ops.filter(o=>new Date(o.created_at).toLocaleDateString('en-CA')===today);
@@ -5206,7 +5206,7 @@ if($('psPcRecentClients'))$('psPcRecentClients').innerHTML=accounts.length?accou
 if($('psPcRecentInfos'))$('psPcRecentInfos').innerHTML=infos.length?infos.slice(0,3).map(a=>'<button type="button" onclick="merchantView(\'infos\')">'+esc(a.titre)+'<small>'+new Date(a.created_at).toLocaleDateString('fr-FR')+' · '+(a.publie?'Publiée':'Brouillon')+'</small></button>').join(''):'<div>Aucune INFOS enregistrée.</div>';
 status('Données chargées depuis Supabase · '+garage.nom+(accounts.length===1000?' · liste plafonnée à 1 000 comptes':''));
 }catch(err){clearStats();status('Erreur de lecture : '+err.message)}}
-async function lookup(){if(!token){status('Connectez-vous à Supabase pour rechercher un client.');return}const code=$('psPcClientCode')?.value.trim();if(!code){status('Saisissez un code client.');return}try{const c=await request('/rest/v1/clients?select=id,prenom,nom,code_client&code_client=eq.'+encodeURIComponent(code)+'&limit=1');if(!c.length){status('Code client introuvable ou non autorisé.');return}const ac=await request('/rest/v1/comptes_fidelite?select=id,solde_points&garage_id=eq.'+encodeURIComponent(garage.id)+'&client_id=eq.'+encodeURIComponent(c[0].id)+'&limit=1');status(ac.length?'Client : '+c[0].prenom+' '+c[0].nom+' · '+ac[0].solde_points+' points. Gestion des points bientôt disponible.':'Client trouvé, sans compte fidélité dans ce garage.')}catch(err){status('Recherche impossible : '+err.message)}}
+async function lookup(){if(!token){status('Connectez-vous à Supabase pour rechercher un client.');return}const code=$('psPcClientCode')?.value.trim();if(!code){status('Saisissez un code client.');return}try{const c=await request('/rest/v1/clients?select=id,prenom,nom,code_client&code_client=eq.'+encodeURIComponent(code)+'&limit=1');if(!c.length){status('Code client introuvable ou non autorisé.');return}const ac=await request('/rest/v1/rpc/ps_rnf_comptes_187?p_garage_id='+encodeURIComponent(garage.id)+'&p_client_id='+encodeURIComponent(c[0].id)+'&limit=1');status(ac.length?'Client : '+c[0].prenom+' '+c[0].nom+' · '+ac[0].solde_points+' points. Gestion des points bientôt disponible.':'Client trouvé, sans compte fidélité dans ce garage.')}catch(err){status('Recherche impossible : '+err.message)}}
 function init(){const home=$('psPcHome');if(!home||$('psSbPanel'))return;const p=document.createElement('section');p.id='psSbPanel';home.prepend(p);renderAuth();clearStats();const old=window.psPcLookup;window.psPcLookup=function(){if(pc())return lookup();if(typeof old==='function')return old()};$('mcGarage')?.addEventListener('change',()=>{if(token)load()});document.querySelectorAll('.ch-garage').forEach(b=>b.addEventListener('click',()=>{if(token)setTimeout(load,350)}));}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(init,50));else setTimeout(init,50);
 })();
@@ -5349,19 +5349,36 @@ window.addEventListener('pageshow',()=>{if(!session)showLogin()});
 <script id="ps-rpc-actions-v1">
 (function(){'use strict';
 const URL='https://lsffbioatihkjtiutgma.supabase.co',KEY='sb_publishable_Bx6iHefBbFc7dHy3CwEvmA_oLfVM36r';
-let token=null,garageId=null,accounts=[];
+let token=null,garageId=null,accounts=[],seq187=0,pending187=null,writing187=false;
+async function operation187(client,points,reward){
+ if(!client||!garageId||!token||writing187)throw Error('Vérifiez la sélection et attendez la fin de l’opération.');
+ const key=JSON.stringify([client,garageId,points,reward]);
+ if(pending187&&pending187.key!==key)throw Error('Opération précédente incertaine. Vérifiez l’historique puis rechargez la page.');
+ pending187??={key,id:crypto.randomUUID()};
+ writing187=true;
+ const session=token,garage=garageId,req=pending187;
+ try{
+ const res=await fetch(URL+'/rest/v1/rpc/ps_rnf_operation_187',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+session,'Content-Type':'application/json'},body:JSON.stringify({p_demande:req.id,p_garage_id:garage,p_client_id:client,p_points:points,p_recompense_id:reward})});
+ const data=await res.json();
+ if(session!==token||garage!==garageId)throw Error('Session ou garage modifié. Vérifiez l’historique.');
+ if(!res.ok){if(res.status<500&&res.status!==408)pending187=null;throw Error(data.message||'Vérifiez l’historique avant de réessayer.')}
+ if(!data?.[0]?.operation_id)throw Error('Vérifiez l’historique.');
+ pending187=null;return data
+ }finally{writing187=false}
+}
 const $=id=>document.getElementById(id);
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path,options={}){const r=await fetch(URL+path,{...options,headers:{apikey:KEY,Authorization:'Bearer '+token,...(options.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.message||d.error_description||'Erreur '+r.status);return d}
 function feedback(t){if($('psRpcFeedback'))$('psRpcFeedback').textContent=t}
-async function refresh(){if(!token||!$('psRpcArea'))return;try{
+async function refresh(){if(!token||!$('psRpcArea'))return;const run=++seq187;garageId=null;accounts=[];try{
  const city=$('mcGarage')?.value==='Alata'?'Alata':'Ajaccio';
  const gs=await api('/rest/v1/garages?select=id,nom,ville&order=nom.asc');const g=gs.find(x=>x.ville?.toLowerCase()===city.toLowerCase());
- garageId=g?.id||null;if(!garageId)throw Error('Garage non accessible');
- accounts=await api('/rest/v1/comptes_fidelite?select=id,solde_points,clients(prenom,nom,code_client)&garage_id=eq.'+encodeURIComponent(garageId)+'&limit=1000');
+ if(run!==seq187||!token)return;garageId=g?.id||null;if(!garageId)throw Error('Garage non accessible');
+ const loaded=await api('/rest/v1/rpc/ps_rnf_comptes_187?p_garage_id='+encodeURIComponent(garageId)+'&limit=1000');
+ if(run!==seq187||!token)return;accounts=loaded;
  const select=$('psRpcClient');select.innerHTML='<option value="">Choisir un client…</option>'+accounts.map(a=>'<option value="'+safe(a.id)+'">'+safe([a.clients?.prenom,a.clients?.nom].filter(Boolean).join(' ')||a.clients?.code_client||'Client')+' — '+safe(a.solde_points)+' pts</option>').join('');
  feedback(accounts.length+' comptes chargés · '+city+(accounts.length===1000?' (liste limitée à 1000)':''));
- }catch(e){accounts=[];feedback('Lecture impossible : '+e.message)}}
+ }catch(e){if(run!==seq187)return;accounts=[];feedback('Lecture impossible : '+e.message)}}
 async function doPoints(){
  const selected=$('psRpcClient')?.value||'';
  const existing=accounts.find(x=>x.id===selected);
@@ -5372,29 +5389,23 @@ async function doPoints(){
  if(!confirm('Ajouter '+points+' points à '+(label||'ce client')+' ?'))return;
  const b=$('psRpcAdd');b.disabled=true;
  try{
-  let compteId=existing?.id;
-  if(pending){
-   feedback('Initialisation sécurisée du compte fidélité…');
-   const created=await api('/rest/v1/rpc/ps_obtenir_ou_creer_compte',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_client_id:pending,p_garage_id:garageId})});
-   compteId=typeof created==='string'?created:Array.isArray(created)?created[0]:created?.id;
-   if(!compteId||!/^[-0-9a-f]{36}$/i.test(compteId))throw Error('Compte fidélité non confirmé par Supabase');
-  }
-  const d=await api('/rest/v1/rpc/ps_ajouter_points',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_compte_id:compteId,p_points:points,p_commentaire:'Ajout depuis tableau de bord PC'})});
+  const d=await operation187(existing?.client_id||pending,points,null);
   const solde=Number(Array.isArray(d)?d[0]?.nouveau_solde:d?.nouveau_solde);
   feedback('Points ajoutés. Nouveau solde : '+(Number.isFinite(solde)?solde:'actualisé')+'.');
   window.dispatchEvent(new CustomEvent('rnf-fidelite-operation-ok',{detail:{type:'points',solde,points}}));
   await refresh();window.dispatchEvent(new Event('ps-rpc-updated'));
- }catch(e){feedback('Opération refusée : '+e.message);alert('Aucun point attribué : '+e.message)}finally{b.disabled=false}
+ }catch(e){feedback('Opération refusée : '+e.message);alert('Vérifiez l’historique avant de réessayer. '+e.message)}finally{b.disabled=false}
 }
 async function rewards(){const a=accounts.find(x=>x.id===$('psRpcClient')?.value);if(!a){feedback('Choisissez d’abord un client.');return}try{const rs=await api('/rest/v1/recompenses?select=id,titre,cout_points&actif=eq.true&or=(garage_id.is.null,garage_id.eq.'+encodeURIComponent(garageId)+')&order=cout_points.asc');$('psRpcReward').innerHTML='<option value="">Choisir une récompense…</option>'+rs.map(r=>'<option value="'+safe(r.id)+'">'+safe(r.titre)+' — '+safe(r.cout_points)+' pts</option>').join('');feedback(rs.length+' récompenses disponibles.')}catch(e){feedback('Erreur récompenses : '+e.message)}}
-async function redeem(){const a=accounts.find(x=>x.id===$('psRpcClient')?.value),rid=$('psRpcReward')?.value;if(!a||!rid){feedback('Choisissez un client et une récompense.');return}if(!confirm('Attribuer cette récompense et déduire les points du client ?'))return;const b=$('psRpcRedeem');b.disabled=true;try{const d=await api('/rest/v1/rpc/ps_attribuer_recompense',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_compte_id:a.id,p_recompense_id:rid,p_commentaire:'Attribution depuis tableau de bord PC'})});feedback('Récompense attribuée. Nouveau solde : '+d[0].nouveau_solde+'.');window.dispatchEvent(new CustomEvent('rnf-fidelite-operation-ok',{detail:{type:'reward',solde:Number(d[0].nouveau_solde),recompense:document.getElementById('psRpcReward')?.selectedOptions?.[0]?.textContent||''}}));await refresh();window.dispatchEvent(new Event('ps-rpc-updated'))}catch(e){feedback('Attribution refusée : '+e.message)}finally{b.disabled=false}}
+async function redeem(){const a=accounts.find(x=>x.id===$('psRpcClient')?.value),rid=$('psRpcReward')?.value;if(!a||!rid){feedback('Choisissez un client et une récompense.');return}if(!confirm('Attribuer cette récompense et déduire les points du client ?'))return;const b=$('psRpcRedeem');b.disabled=true;try{const d=await operation187(a.client_id,null,rid);feedback('Récompense attribuée. Nouveau solde : '+d[0].nouveau_solde+'.');window.dispatchEvent(new CustomEvent('rnf-fidelite-operation-ok',{detail:{type:'reward',solde:Number(d[0].nouveau_solde),recompense:document.getElementById('psRpcReward')?.selectedOptions?.[0]?.textContent||''}}));await refresh();window.dispatchEvent(new Event('ps-rpc-updated'))}catch(e){feedback('Attribution à vérifier : '+e.message)}finally{b.disabled=false}}
 // Recherche par code, sans exposer les listes de clients dans l'interface PC.
-window.psDesktopFindClient=async function(code){
+window.psDesktopFindClient=async function(code){const lookup187=seq187;
  if(!token||!garageId)throw Error('Connectez-vous et sélectionnez un garage.');
  if(!/^\d{6}$/.test(code))throw Error('Saisissez les 6 chiffres du code client.');
  const clients=await api('/rest/v1/clients?select=id,prenom,nom,code_client&code_client=eq.'+encodeURIComponent(code)+'&limit=1');
  if(!clients.length)throw Error('Code client introuvable ou non autorisé.');
- const found=await api('/rest/v1/comptes_fidelite?select=id,solde_points&client_id=eq.'+encodeURIComponent(clients[0].id)+'&garage_id=eq.'+encodeURIComponent(garageId)+'&limit=1');
+ const found=await api('/rest/v1/rpc/ps_rnf_comptes_187?p_garage_id='+encodeURIComponent(garageId)+'&p_client_id='+encodeURIComponent(clients[0].id));
+ if(lookup187!==seq187||!token)throw Error('Garage modifié. Recherchez à nouveau le client.');
  if(!found.length){
   const c=clients[0],pendingId='pending:'+c.id;
   const select=$('psRpcClient');
@@ -5456,7 +5467,7 @@ window.psDesktopSearchClient=async function(term){
  });
  const valid=[];
  for(const c of matches.slice(0,100)){
-  try{const ac=await api('/rest/v1/comptes_fidelite?select=id,solde_points&client_id=eq.'+esc(c.id)+'&garage_id=eq.'+esc(garageId)+'&limit=1');valid.push({client:c,account:ac[0]||null})}catch(e){failures.push(e)}
+  valid.push({client:c})
  }
  if(!valid.length)throw Error(failures.length&&results.size===0?'Recherche impossible : '+failures[0].message:'Aucun client correspondant dans ce garage.');
  if(valid.length===1)return window.psDesktopFindClient(valid[0].client.code_client);
@@ -5464,7 +5475,7 @@ window.psDesktopSearchClient=async function(term){
  return {choices:valid.map(v=>({nom:[v.client.prenom,v.client.nom].filter(Boolean).join(' '),code:v.client.code_client,telephone:v.client.telephone||''}))};
 };
 function mount(){const p=$('psSbPanel');if(!p||!token)return;if(!$('psRpcArea')){const div=document.createElement('div');div.id='psRpcArea';div.innerHTML='<strong>Gestion fidélité · Supabase</strong><div><select id="psRpcClient" aria-label="Client"></select><input id="psRpcPoints" type="number" min="1" max="100000" placeholder="Points à ajouter" aria-label="Nombre de points"><button id="psRpcAdd" type="button">Ajouter les points</button></div><div><button id="psRpcLoadRewards" type="button">Charger les récompenses</button><select id="psRpcReward" aria-label="Récompense"><option value="">Choisir une récompense…</option></select><button id="psRpcRedeem" type="button">Attribuer la récompense</button></div><p id="psRpcFeedback" role="status"></p>';p.append(div);$('psRpcAdd').onclick=doPoints;$('psRpcLoadRewards').onclick=rewards;$('psRpcRedeem').onclick=redeem;}refresh()}
-window.addEventListener('ps-auth-session',e=>{token=e.detail.merchant?e.detail.token:null;if(!token){$('psRpcArea')?.remove();accounts=[];garageId=null;return}setTimeout(mount,150)});
+window.addEventListener('ps-auth-session',e=>{token=e.detail.merchant?e.detail.token:null;seq187++;pending187=null;if(!token){$('psRpcArea')?.remove();accounts=[];garageId=null;return}setTimeout(mount,150)});
 document.addEventListener('change',e=>{if(e.target?.id==='mcGarage'&&token)refresh()});
 new MutationObserver(()=>{if(token&&$('psSbPanel')&&!$('psRpcArea'))mount()}).observe(document.documentElement,{childList:true,subtree:true});
 })();
@@ -5684,7 +5695,7 @@ new MutationObserver(()=>{if(token&&el('psRpcArea')&&!el('psRewardCatalog')){mou
 #merchantMode #mc-clientdetail .ps-readonly-value,#merchantMode #mc-clientdetail .ps-readonly-phone{font-size:13px;font-weight:700;color:#174580}
 @media(max-width:650px){#merchantMode #mc-clientdetail .mcf-profile .ps-profile-actions{grid-template-columns:1fr!important}}
 </style>
-<script id="ps-client-four-tabs-script">
+<script type="text/plain" id="ps-client-four-tabs-script">
 (function(){'use strict';
 const SB='https://lsffbioatihkjtiutgma.supabase.co',KEY='sb_publishable_Bx6iHefBbFc7dHy3CwEvmA_oLfVM36r';
 let token=null,selected=null,client=null,vehicles=[];
@@ -5746,7 +5757,7 @@ const $=id=>document.getElementById(id), view=()=>$('mc-clientdetail');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function req(path){if(!token)throw Error('Connexion requise');let r=await fetch(SB+path,{headers:{apikey:KEY,Authorization:'Bearer '+token}});let d=await r.json();if(!r.ok)throw Error(d.message||'Erreur de chargement');return d}
 function codeHeader(c){let id=view()?.querySelector('.mcf-identity');if(!id)return;let old=id.querySelector('.ps-code-line');old?.remove();let line=document.createElement('div');line.className='ps-code-line';let txt=document.createElement('span');txt.textContent='Code client : '+(c?.code_client||'Non attribué');line.append(txt);if(c?.code_client){let b=document.createElement('button');b.type='button';b.textContent='Copier';b.onclick=()=>{navigator.clipboard?.writeText(c.code_client).then(()=>{b.textContent='Copié ✓'}).catch(()=>{b.textContent='Sélectionnez le code'})};line.append(b)}id.append(line);id.classList.add('ps-identity-reordered')}
-async function loadList(){if(!token)return;const list=$('mclList');if(!list)return;try{const city=$('mcGarage')?.value||'Ajaccio';const garages=await req('/rest/v1/garages?select=id,ville');const garage=garages.find(g=>(g.ville||'').toLowerCase()===city.toLowerCase());const clients=await req('/rest/v1/clients?select=id,prenom,nom,email,telephone,adresse,informations_complementaires,code_client&order=created_at.desc&limit=1000');const accounts=garage?await req('/rest/v1/comptes_fidelite?select=id,client_id,solde_points&garage_id=eq.'+encodeURIComponent(garage.id)+'&limit=1000'):[];const balances=new Map(accounts.map(a=>[a.client_id,a]));rows=clients.map(c=>({clients:c,id:balances.get(c.id)?.id||null,solde_points:balances.get(c.id)?.solde_points??0}));list.replaceChildren();if(!rows.length){list.textContent='Aucun client accessible dans le Groupe RNF.';return}rows.forEach((a,i)=>{const c=a.clients,b=document.createElement('button');b.type='button';b.className='mcl-card';b.dataset.psRealClient=c.id;b.dataset.psIndex=String(i);b.dataset.name=[c.prenom,c.nom].filter(Boolean).join(' ');b.dataset.codeClient=c.code_client||'';b.dataset.status='all';b.innerHTML='<div class="mcl-head"><span class="mcl-person"><span class="mcl-user">👤</span><span><b>'+esc(b.dataset.name||'Client')+'</b><small>'+esc(c.telephone||'Téléphone non renseigné')+'</small></span></span><span class="mcl-badge">Compte actif</span></div><div class="mcl-meta"><span>Dernier passage <b>—</b></span><span>Solde dans ce garage <b>'+esc(a.solde_points)+' points</b></span></div>';b.onclick=()=>{active=c;window.merchantOpenClientMinimal(b);const balance=view()?.querySelector('#mcBalance');if(balance){balance.textContent='…';balance.dataset.rnfBalanceReady='0'}view().dataset.psSelectedClientId=c.id;codeHeader(c);setTimeout(()=>{const load=view()?.querySelector('#psClientLoad');if(load)load.click()},0)};list.append(b)});if(typeof window.merchantFilterClients==='function')window.merchantFilterClients()}catch(e){list.textContent='Impossible de charger les clients : '+e.message;console.warn('Liste clients Supabase non disponible',e.message)}}
+async function loadList(){if(!token)return;const list=$('mclList');if(!list)return;try{const city=$('mcGarage')?.value||'Ajaccio';const garages=await req('/rest/v1/garages?select=id,ville');const garage=garages.find(g=>(g.ville||'').toLowerCase()===city.toLowerCase());const clients=await req('/rest/v1/clients?select=id,prenom,nom,email,telephone,adresse,informations_complementaires,code_client&order=created_at.desc&limit=1000');const accounts=garage?await req('/rest/v1/rpc/ps_rnf_comptes_187?p_garage_id='+encodeURIComponent(garage.id)+'&limit=1000'):[];const balances=new Map(accounts.map(a=>[a.client_id,a]));rows=clients.map(c=>({clients:c,id:balances.get(c.id)?.id||null,solde_points:balances.get(c.id)?.solde_points??0}));list.replaceChildren();if(!rows.length){list.textContent='Aucun client accessible dans le Groupe RNF.';return}rows.forEach((a,i)=>{const c=a.clients,b=document.createElement('button');b.type='button';b.className='mcl-card';b.dataset.psRealClient=c.id;b.dataset.psIndex=String(i);b.dataset.name=[c.prenom,c.nom].filter(Boolean).join(' ');b.dataset.codeClient=c.code_client||'';b.dataset.status='all';b.innerHTML='<div class="mcl-head"><span class="mcl-person"><span class="mcl-user">👤</span><span><b>'+esc(b.dataset.name||'Client')+'</b><small>'+esc(c.telephone||'Téléphone non renseigné')+'</small></span></span><span class="mcl-badge">Compte actif</span></div><div class="mcl-meta"><span>Dernier passage <b>—</b></span><span>Solde commun RNF <b>'+esc(a.solde_points)+' points</b></span></div>';b.onclick=()=>{active=c;window.merchantOpenClientMinimal(b);const balance=view()?.querySelector('#mcBalance');if(balance){balance.textContent='…';balance.dataset.rnfBalanceReady='0'}view().dataset.psSelectedClientId=c.id;codeHeader(c);setTimeout(()=>{const load=view()?.querySelector('#psClientLoad');if(load)load.click()},0)};list.append(b)});if(typeof window.merchantFilterClients==='function')window.merchantFilterClients()}catch(e){list.textContent='Impossible de charger les clients : '+e.message;console.warn('Liste clients Supabase non disponible',e.message)}}
 window.addEventListener('ps-auth-session',e=>{token=e.detail?.merchant?e.detail.token:null;if(!token){rows=[];active=null;return}setTimeout(loadList,400)});
 document.addEventListener('change',e=>{if(e.target?.id==='mcGarage'&&token)setTimeout(loadList,150)});
 window.addEventListener('ps-rpc-updated',()=>{if(token)setTimeout(loadList,180)});window.addEventListener('rnf-fidelite-operation-ok',()=>{if(token)setTimeout(loadList,180)});
@@ -5860,7 +5871,7 @@ async function calculate(id,run){const since=new Date();since.setFullYear(since.
 try{
 const city=document.getElementById('mcGarage')?.value||'Ajaccio';const garages=await api('garages?select=id,ville');const garage=garages.find(g=>String(g.ville||'').toLowerCase()===city.toLowerCase());if(!garage)throw Error('Garage introuvable');
 const ac=await api('comptes_fidelite?select=id&client_id=eq.'+encodeURIComponent(id)+'&garage_id=eq.'+encodeURIComponent(garage.id)+'&limit=1');if(!ac.length)throw Error('Compte fidélité introuvable');
-const ops=await api('operations_fidelite?select=*&compte_id=eq.'+encodeURIComponent(ac[0].id)+'&created_at=gte.'+date+'&order=created_at.desc&limit=1000');
+const ops=await api('operations_fidelite?transfert_rnf=is.null&select=*&compte_id=eq.'+encodeURIComponent(ac[0].id)+'&created_at=gte.'+date+'&order=created_at.desc&limit=1000');
 let total=0,pointsComplete=true;for(const op of ops){const n=pointsEarned(op);if(n===null){pointsComplete=false;break}total+=n}
 let visits=ops.filter(isVisit).length,visitsKnown=ops.some(isVisit);
 // Si les visites sont enregistrées dans une table dédiée, privilégier ce relevé réel.
@@ -6904,6 +6915,20 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(typeof window.QRCode!=='function'){node.textContent='QR indisponible — utilisez le code '+code;return}
   new window.QRCode(node,{text:code,width:190,height:190,correctLevel:window.QRCode.CorrectLevel.M});
  };
+ let active187=false;
+ async function live187(){
+ if(document.hidden||!clientId||!access||active187)return;
+ const current=requestId;active187=true;
+ try{
+    const accounts=await api('comptes_fidelite?garage_id=in.(d158a25b-7e52-48e9-83f5-4469112f1ae7,da4ba594-5d8e-44d2-b58e-9abdc565c77f)&select=solde_points&client_id=eq.'+encodeURIComponent(clientId),access);
+ if(current!==requestId)return;
+ const sum=accounts.reduce((v,a)=>v+Number(a.solde_points),0);
+ if(sum!==points){points=sum;update()}
+ }catch(e){console.warn('Actualisation du solde RNF indisponible')}finally{active187=false}
+ }
+ setInterval(live187,30000);
+ document.addEventListener('visibilitychange',live187);
+ window.addEventListener('ps-rpc-updated',live187);
  async function api(path,token){const r=await fetch(SB+'/rest/v1/'+path,{headers:{apikey:KEY,Authorization:'Bearer '+token}});if(!r.ok)throw new Error('Lecture fidélité impossible ('+r.status+')');return r.json()}
  window.addEventListener('ps-auth-session',async function(ev){
   const current=++requestId;
@@ -6915,7 +6940,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    if(current!==requestId)return;
    if(!cs.length)throw new Error('Fiche client introuvable');
    clientId=cs[0].id;code=cs[0].code_client||'';
-   const accounts=await api('comptes_fidelite?select=solde_points&client_id=eq.'+encodeURIComponent(clientId),access);
+   const accounts=await api('comptes_fidelite?garage_id=in.(d158a25b-7e52-48e9-83f5-4469112f1ae7,da4ba594-5d8e-44d2-b58e-9abdc565c77f)&select=solde_points&client_id=eq.'+encodeURIComponent(clientId),access);
    if(current!==requestId)return;
    points=accounts.reduce((sum,a)=>sum+Math.max(0,Number(a.solde_points)||0),0);
    update();
@@ -7830,8 +7855,8 @@ const badge=Number(op.variation_points)>0&&matchMedia('(min-width:960px)').match
 const n=Number(op.variation_points)||0,credit=n>0;const label=credit?(/^Bonus (visite|anniversaire)/i.test(op.commentaire||'')?op.commentaire:'Points ajoutés'):(op.type_operation==='recompense'?'Récompense attribuée':'Points débités');const date=op.created_at?new Date(op.created_at):null;const formatted=date&&Number.isFinite(date.getTime())?date.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';return '<div class="rnf-v648-row"><span class="rnf-v648-icon '+(badge?'ps176-bonus':credit?'plus':'')+'" aria-hidden="true">'+(badge||(credit?'+':'♔'))+'</span><span><strong>'+escape(label)+'</strong><small>'+escape((n>0?'+':'')+n+' points')+(op.commentaire?' · '+escape(op.commentaire):'')+'</small></span><time>'+escape(formatted)+'</time></div>'}).join('')||'<p class="mc-note">Aucune opération enregistrée pour ce client.</p>'}
 async function refresh(){const id=selected(),v=$('mc-clientdetail');if(!token||!id||!v)return;const run=++serial,city=activeGarage();try{
  const garages=await get('garages?select=id,ville');const garage=garages.find(g=>String(g.ville||'').toLowerCase()===city.toLowerCase());if(!garage)throw Error('Garage introuvable');
- const accounts=await get('comptes_fidelite?select=id,solde_points&client_id=eq.'+encodeURIComponent(id)+'&garage_id=eq.'+encodeURIComponent(garage.id)+'&limit=1');if(!accounts.length){if(run!==serial||selected()!==id||activeGarage()!==city)return;const b=v.querySelector('#mcBalance');if(b){b.textContent='0';b.dataset.rnfBalanceReady='1';}const h=v.querySelector('#mcHistory');if(h)h.textContent='Aucun compte ouvert dans ce garage. Le compte sera créé lors de la première attribution.';return;}
- const account=accounts[0];const ops=await get('operations_fidelite?select=id,type_operation,variation_points,commentaire,created_at&compte_id=eq.'+encodeURIComponent(account.id)+'&order=created_at.desc&limit=1000');
+ const accounts=await get('rpc/ps_rnf_comptes_187?p_garage_id='+encodeURIComponent(garage.id)+'&p_client_id='+encodeURIComponent(id)+'&limit=1');if(!accounts.length){if(run!==serial||selected()!==id||activeGarage()!==city)return;const b=v.querySelector('#mcBalance');if(b){b.textContent='0';b.dataset.rnfBalanceReady='1';}const h=v.querySelector('#mcHistory');if(h)h.textContent='Aucun compte ouvert dans ce garage. Le compte sera créé lors de la première attribution.';return;}
+ const account=accounts[0];const ops=account.id.startsWith('pending:')?[]:await get('operations_fidelite?transfert_rnf=is.null&select=id,type_operation,variation_points,commentaire,created_at&compte_id=eq.'+encodeURIComponent(account.id)+'&order=created_at.desc&limit=1000');
  if(run!==serial||selected()!==id||activeGarage()!==city)return;
  const balance=v.querySelector('#mcBalance');if(balance){balance.textContent=Number(account.solde_points).toLocaleString('fr-FR');balance.dataset.rnfBalanceReady='1';}
  const hist=v.querySelector('#mcHistory');if(hist){hist.innerHTML=historyRows(ops);hist.dataset.rnfV648Account=account.id;}
@@ -8867,7 +8892,7 @@ function ensure(){if(!$('rnfPointsCelebration')){const d=document.createElement(
 function celebrate(n){ensure();const d=$('rnfPointsCelebration');clearTimeout(closeTimer);d.replaceChildren();const c=document.createElement('div');c.className='rnf-celebrate-card';c.innerHTML='<div class="rnf-celebrate-icon">✦</div><div class="rnf-celebrate-value">+'+Number(n).toLocaleString('fr-FR')+' POINTS</div><div class="rnf-celebrate-caption">Bravo, vous gagnez des points !</div>';const colors=['#16bd58','#0e57a4','#f1c94b','#fff','#8cdaed'];for(let i=0;i<38;i++){const el=document.createElement('i');el.className='rnf-confetti';el.style.setProperty('--color',colors[i%colors.length]);el.style.setProperty('--x',(Math.cos(i*2.399)* (95+i%5*24))+'px');el.style.setProperty('--y',(Math.sin(i*2.399)*(85+i%7*22)+90)+'px');el.style.setProperty('--rot',(i*67)+'deg');el.style.setProperty('--delay',(i%6*0.035)+'s');c.appendChild(el)}d.appendChild(c);d.hidden=false;closeTimer=setTimeout(()=>d.hidden=true,3200)}
 function openNotifications(){if(!clientId)return false;ensure();const d=$('rnfNotifications'),items=$('rnfNotifItems');items.replaceChildren();const all=saved();if(!all.length){const p=document.createElement('p');p.className='rnf-notif-empty';p.textContent='Aucune notification de points pour le moment.';items.appendChild(p)}for(const n of all){const p=document.createElement('div');p.className='rnf-notif-item';const b=document.createElement('strong');b.textContent='+'+Number(n.points).toLocaleString('fr-FR')+' points reçus';const sm=document.createElement('small');sm.textContent=new Date(n.date).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'});p.append(b,sm);items.appendChild(p)}d.hidden=false;return true}
 const original=window.notifications;window.notifications=function(){if(clientId)return openNotifications();if(typeof original==='function')return original.apply(this,arguments)};
-async function poll(){if(!token||!clientId||busy||document.hidden)return;busy=true;const run=epoch;try{const ac=await get('comptes_fidelite?select=id&client_id=eq.'+encodeURIComponent(clientId));if(run!==epoch)return;const ids=ac.map(a=>a.id);if(!ids.length){ready=true;return}const rows=await get('operations_fidelite?select=id,compte_id,type_operation,variation_points,created_at&compte_id=in.('+ids.join(',')+')&variation_points=gt.0&order=created_at.desc&limit=50');if(run!==epoch)return;const additions=rows.filter(o=>o.type_operation==='ajout');const fresh=additions.filter(o=>!known.has(o.id)).reverse();additions.forEach(o=>known.add(o.id));if(!ready){ready=true;const old=saved();const entries=additions.map(o=>({id:o.id,points:Number(o.variation_points),date:o.created_at}));store([...entries,...old.filter(o=>!entries.some(n=>n.id===o.id))]);return}if(!fresh.length)return;const old=saved(),entries=fresh.map(o=>({id:o.id,points:Number(o.variation_points),date:o.created_at}));store([...entries.reverse(),...old.filter(o=>!entries.some(n=>n.id===o.id))]);if(!document.hidden)celebrate(fresh.reduce((sum,o)=>sum+Number(o.variation_points),0));window.dispatchEvent(new Event('ps-rpc-updated'));}catch(e){console.warn('Point S notifications :',e.message)}finally{busy=false}}
+async function poll(){if(!token||!clientId||busy||document.hidden)return;busy=true;const run=epoch;try{const ac=await get('comptes_fidelite?garage_id=in.(d158a25b-7e52-48e9-83f5-4469112f1ae7,da4ba594-5d8e-44d2-b58e-9abdc565c77f)&select=id&client_id=eq.'+encodeURIComponent(clientId));if(run!==epoch)return;const ids=ac.map(a=>a.id);if(!ids.length){ready=true;return}const rows=await get('operations_fidelite?select=id,compte_id,type_operation,variation_points,created_at&compte_id=in.('+ids.join(',')+')&variation_points=gt.0&order=created_at.desc&limit=50');if(run!==epoch)return;const additions=rows.filter(o=>o.type_operation==='ajout');const fresh=additions.filter(o=>!known.has(o.id)).reverse();additions.forEach(o=>known.add(o.id));if(!ready){ready=true;const old=saved();const entries=additions.map(o=>({id:o.id,points:Number(o.variation_points),date:o.created_at}));store([...entries,...old.filter(o=>!entries.some(n=>n.id===o.id))]);return}if(!fresh.length)return;const old=saved(),entries=fresh.map(o=>({id:o.id,points:Number(o.variation_points),date:o.created_at}));store([...entries.reverse(),...old.filter(o=>!entries.some(n=>n.id===o.id))]);if(!document.hidden)celebrate(fresh.reduce((sum,o)=>sum+Number(o.variation_points),0));window.dispatchEvent(new Event('ps-rpc-updated'));}catch(e){console.warn('Point S notifications :',e.message)}finally{busy=false}}
 window.addEventListener('ps-auth-session',async e=>{epoch++;clearInterval(timer);token=e.detail&&!e.detail.merchant?e.detail.token:null;clientId=null;known=new Set();ready=false;if(!token)return;const run=epoch;try{const cs=await get('clients?select=id&limit=1');if(run!==epoch||!cs.length)return;clientId=cs[0].id;await poll();timer=setInterval(poll,8000)}catch(e){console.warn('Point S notifications :',e.message)}});
 window.addEventListener('focus',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 })();
@@ -10274,7 +10299,7 @@ window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.de
 #psFlipBack .ps161-service .ps161-title{display:inline-block;}
 #psFlipBack .ps161-description{font-weight:750;font-size:clamp(14px,4.8cqw,38px);line-height:1.15;margin-top:5px;overflow-wrap:anywhere;max-height:2.3em;overflow:auto;}
 </style>
-<!-- V6.186 TEST -->
+<!-- V6.187 TEST -->
 <style id="ps165-gauge">#progressPage .gauge-visual{aspect-ratio:560/360!important;margin:12px auto 0}#progressPage .gauge-value{top:48%!important}#progressPage .gauge-label{font-size:clamp(11px,3.2vw,17px);transform:translate(-50%,-50%)}#progressPage .gauge-scale-final{margin-top:-12px}</style><style id="ps167-harmony">
 #progressPage,#progressPage :is(h1,h2,button,strong,small,span,p,.gauge-value,.gauge-label,.gauge-scale-final,div){font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,-apple-system,sans-serif!important}
 #progressPage .gauge-value,#progressPage .gauge-value *{font-weight:950!important;letter-spacing:-.035em!important}
