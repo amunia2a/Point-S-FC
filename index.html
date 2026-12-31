@@ -4616,25 +4616,7 @@ function merchantFilterClients(){const q=(document.getElementById('mclSearch')?.
 </style>
 <div aria-hidden="true" id="clientRewardPicker"><div class="crp-sheet"><div class="crp-grab"></div><div class="crp-head"><button class="crp-back" onclick="closeClientRewardPicker()" type="button">‹</button><div class="crp-title">Attribuer une récompense</div></div><div class="crp-client"><span class="crp-avatar" id="crpAvatar">PD</span><div><b id="crpClientName">POINTS-DEMO-001</b><small><span id="crpBalance">200</span> points disponibles</small></div></div><div class="crp-list" id="crpList"></div></div></div>
 <div class="crp-confirm" id="clientRewardConfirm"><div class="crp-confirm-card"><h3 id="crpConfirmTitle">Attribuer la récompense ?</h3><p id="crpConfirmText"></p><div class="crp-confirm-actions"><button class="crp-ok" onclick="confirmClientReward()" type="button">Attribuer la récompense</button><button class="crp-cancel" onclick="closeClientRewardConfirm()" type="button">Annuler</button></div></div></div>
-<script id="client-reward-picker-script-20261002">
-(function(){
- let selected=null;
- const gift='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 7v14M12 7H7.5A2.5 2.5 0 1 1 10 4.5L12 7Zm0 0h4.5A2.5 2.5 0 1 0 14 4.5L12 7Z"/></svg>';
- function esc(v){return String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]))}
- function render(){
-  const d=typeof merchantData==='function'?merchantData():{}; const displayedBalance=document.querySelector('#mc-clientdetail #mcBalance'); const bal=Math.max(0,parseInt(displayedBalance?.textContent||'0',10)||0); const rs=(typeof merchantRewards==='function'?merchantRewards():[]).filter(r=>r.active);
-  document.getElementById('crpBalance').textContent=bal;
-  const name=document.querySelector('#mc-clientdetail .mcf-identity>strong')?.textContent?.trim()||'Client sélectionné';document.getElementById('crpClientName').textContent=name;document.getElementById('crpAvatar').textContent=(name.match(/[A-Z0-9]/g)||['C']).slice(0,2).join('');
-  document.getElementById('crpList').innerHTML=rs.map((r,i)=>{const ok=bal>=Number(r.points);return '<button type="button" class="crp-card '+(ok?'':'locked')+'" '+(ok?'onclick="selectClientReward(\''+esc(r.id)+'\')"':'disabled')+'><span class="crp-icon '+(i%2?'blue':'')+'">'+gift+'</span><span class="crp-copy"><b>'+esc(r.name)+'</b><small>'+esc(r.points)+' points</small><small>'+esc(r.desc||'Récompense fidélité.')+'</small></span><span class="crp-side"><span class="crp-state '+(ok?'':'locked')+'">'+(ok?'● DISPONIBLE':'🔒 POINTS INSUFFISANTS')+'</span><span class="crp-chev">›</span></span></button>'}).join('')+'<button type="button" class="crp-card crp-create" onclick="createRewardFromClient()"><span class="crp-icon blue">+</span><span class="crp-copy"><b>Créer une récompense</b><small>Créer un nouvel avantage pour ce client.</small></span><span class="crp-chev">›</span></button>';
- }
- window.openClientRewardPicker=function(){render();const e=document.getElementById('clientRewardPicker');e.classList.add('open');e.setAttribute('aria-hidden','false')};
- window.closeClientRewardPicker=function(){const e=document.getElementById('clientRewardPicker');e.classList.remove('open');e.setAttribute('aria-hidden','true')};
- window.selectClientReward=function(id){const r=(typeof merchantRewards==='function'?merchantRewards():[]).find(x=>x.id===id);if(!r)return;selected=r;document.getElementById('crpConfirmTitle').textContent=r.name;document.getElementById('crpConfirmText').textContent='Attribuer cette récompense au client ? '+r.points+' points seront débités de son solde.';document.getElementById('clientRewardConfirm').classList.add('open')};
- window.closeClientRewardConfirm=function(){document.getElementById('clientRewardConfirm').classList.remove('open');selected=null};
- window.confirmClientReward=function(){if(!selected)return;const balanceEl=document.querySelector('#mc-clientdetail #mcBalance');const bal=Math.max(0,parseInt(balanceEl?.textContent||'0',10)||0);if(bal<selected.points){closeClientRewardConfirm();render();return}const newBalance=bal-Number(selected.points);if(balanceEl)balanceEl.textContent=newBalance;const name=document.getElementById('crpClientName').textContent||'Client sélectionné';document.querySelectorAll('#mc-clients .mcl-card').forEach(function(card){const cardName=card.querySelector('.mcl-person b')?.textContent?.trim();if(cardName===name){const meta=card.querySelectorAll('.mcl-meta span');const pointEl=meta[1]?.querySelector('b');if(pointEl)pointEl.textContent=newBalance+' points'}});const d=merchantData();if(!Array.isArray(d.awards))d.awards=[];d.awards.unshift({name:name,reward:selected.name,date:new Date().toLocaleDateString('fr-FR'),clientId:name});if(!Array.isArray(d.history))d.history=[];d.history.unshift('Récompense attribuée · '+selected.name+' · -'+selected.points+' points');merchantSaveData(d);const hist=document.querySelector('#mc-clientdetail #mcHistory');if(hist){const row=document.createElement('div');row.className='mcf-history-row mcf-history-reward';const now=new Date();const date=now.toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});const time=now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});row.innerHTML='<span class="mcf-hicon reward"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 7v14M12 7H7.5A2.5 2.5 0 1 1 10 4.5L12 7Zm0 0h4.5A2.5 2.5 0 1 0 14 4.5L12 7Z"/></svg></span><p><b>Récompense attribuée</b><small>'+esc(selected.name)+' · -'+selected.points+' points</small></p><time>'+date+'<br>'+time+'</time>';hist.prepend(row)}document.getElementById('crpBalance').textContent=newBalance;closeClientRewardConfirm();closeClientRewardPicker()};
- window.createRewardFromClient=function(){closeClientRewardPicker();if(typeof merchantAddReward==='function')merchantAddReward()};
-})();
-</script>
+
 <style id="client-history-reward-polish-20261002">
 #merchantMode #mc-clientdetail .mcf-history-row.mcf-history-reward{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;padding:15px 16px!important;min-height:76px;box-sizing:border-box}
 #merchantMode #mc-clientdetail .mcf-history-row.mcf-history-reward .mcf-hicon.reward{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#eaf3ff;color:#174580;flex:0 0 38px}
@@ -4724,13 +4706,7 @@ function merchantFilterClients(){const q=(document.getElementById('mclSearch')?.
       return r;
     };
   }
-  var oldReward=window.confirmClientReward;
-  if(typeof oldReward==='function'){
-    window.confirmClientReward=function(){
-      var r=oldReward.apply(this,arguments);
-      syncSelectedCard();
-      return r;
-    };
+
   }
   var oldView=window.merchantView;
   if(typeof oldView==='function'){
@@ -7842,7 +7818,69 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </style>
 <script id="rnf-v648-supabase-consistency">
 (function(){'use strict';
-// Lecture seule : les ajouts et retraits restent exclusivement gérés par les RPC existantes.
+
+// V6.188 - Fiche client
+(function(){
+let ctx=null,choice=null,busy=false;
+const gift='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 7v14M12 7H7.5A2.5 2.5 0 1 1 10 4.5L12 7Zm0 0h4.5A2.5 2.5 0 1 0 14 4.5L12 7Z"/></svg>';
+const esc=escape;
+const valid=c=>c&&ctx===c&&c.client===selected()&&c.city===activeGarage()&&c.auth===token;
+function render(c){
+ const bal=c.balance,rs=c.items;
+ $('crpBalance').textContent=bal;
+   const name=document.querySelector('#mc-clientdetail .mcf-identity>strong')?.textContent?.trim()||'Client sélectionné';document.getElementById('crpClientName').textContent=name;document.getElementById('crpAvatar').textContent=(name.match(/[A-Z0-9]/g)||['C']).slice(0,2).join('');
+   document.getElementById('crpList').innerHTML=rs.map((r,i)=>{const ok=bal>=Number(r.points);return '<button type="button" class="crp-card '+(ok?'':'locked')+'" '+(ok?'onclick="selectClientReward(\''+esc(r.id)+'\')"':'disabled')+'><span class="crp-icon '+(i%2?'blue':'')+'">'+gift+'</span><span class="crp-copy"><b>'+esc(r.name)+'</b><small>'+esc(r.points)+' points</small><small>'+esc(r.desc||'Récompense fidélité.')+'</small></span><span class="crp-side"><span class="crp-state '+(ok?'':'locked')+'">'+(ok?'● DISPONIBLE':'🔒 POINTS INSUFFISANTS')+'</span><span class="crp-chev">›</span></span></button>'}).join('')+'<button type="button" class="crp-card crp-create" onclick="createRewardFromClient()"><span class="crp-icon blue">+</span><span class="crp-copy"><b>Créer une récompense</b><small>Créer un nouvel avantage pour ce client.</small></span><span class="crp-chev">›</span></button>';
+}
+window.closeClientRewardConfirm=function(){if(busy)return;$('clientRewardConfirm').classList.remove('open');choice=null};
+window.closeClientRewardPicker=function(){if(busy)return;closeClientRewardConfirm();ctx=null;$('clientRewardPicker').classList.remove('open');$('clientRewardPicker').setAttribute('aria-hidden','true')};
+window.openClientRewardPicker=async function(){
+ if(busy)return;
+ closeClientRewardPicker();
+ if(!selected()||!token)return alert('Sélectionnez un client et vérifiez votre connexion.');
+ const c=ctx={client:selected(),city:activeGarage(),auth:token};
+ $('clientRewardPicker').classList.add('open');$('clientRewardPicker').setAttribute('aria-hidden','false');
+ $('crpList').textContent='Chargement…';$('crpBalance').textContent='…';$('crpClientName').textContent='';$('crpAvatar').textContent='';
+ try{
+ const garages=await get('garages?select=id,ville&actif=eq.true');
+ if(!valid(c))return;
+ c.garage=garages.find(g=>g.ville.toLowerCase()===c.city.toLowerCase())?.id;
+ if(!c.garage)throw Error('Garage inaccessible.');
+ const [accounts,rows]=await Promise.all([
+ get('rpc/ps_rnf_comptes_187?p_garage_id='+c.garage+'&p_client_id='+c.client),
+ get('recompenses?select=id,titre,description,cout_points&actif=eq.true&or=(garage_id.is.null,garage_id.eq.'+c.garage+')&order=cout_points.asc')]);
+ if(!valid(c))return;
+ c.balance=Number(accounts[0]?.solde_points||0);
+ c.items=rows.map(r=>({id:r.id,name:r.titre,points:r.cout_points,desc:r.description}));
+ render(c);
+ }catch(e){if(valid(c))$('crpList').textContent='Chargement impossible. '+e.message}
+};
+ window.selectClientReward=function(id){if(busy||!valid(ctx))return;const r=ctx.items.find(x=>x.id===id);if(!r)return;choice=r;document.getElementById('crpConfirmTitle').textContent=r.name;document.getElementById('crpConfirmText').textContent='Attribuer cette récompense au client ? '+r.points+' points seront débités de son solde.';document.getElementById('clientRewardConfirm').classList.add('open')};
+window.confirmClientReward=async function(){
+ if(busy||!choice)return;
+ const c=ctx,r=choice;
+ if(!valid(c)){closeClientRewardPicker();return alert('Sélection modifiée. Rouvrez la fiche.')}
+ const btn=document.querySelector('#clientRewardConfirm .crp-ok');
+ const key='rnf188:'+c.garage+':'+c.client+':'+r.id;
+ busy=true;btn.disabled=true;
+ try{
+ const request=sessionStorage.getItem(key)||crypto.randomUUID();
+ sessionStorage.setItem(key,request);
+ const res=await fetch(SB+'/rest/v1/rpc/ps_rnf_operation_187',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+c.auth,'Content-Type':'application/json'},body:JSON.stringify({p_demande:request,p_client_id:c.client,p_garage_id:c.garage,p_points:null,p_recompense_id:r.id})});
+ const data=await res.json();
+ if(!res.ok){
+ if(res.status===400&&data.code==='P0001'){sessionStorage.removeItem(key);alert(data.message);return}
+ throw Error();
+ }
+ if(!data?.[0]?.operation_id)throw Error();
+ sessionStorage.removeItem(key);
+ window.dispatchEvent(new Event('ps-rpc-updated'));
+ if(valid(c))alert('Récompense enregistrée. Solde commun : '+data[0].nouveau_solde+' points.');
+ }catch(e){alert('Attribution à vérifier dans l’historique avant toute nouvelle opération.')}
+ finally{busy=false;btn.disabled=false;closeClientRewardPicker();schedule(0)}
+};
+ window.createRewardFromClient=function(){closeClientRewardPicker();if(typeof merchantAddReward==='function')merchantAddReward()};
+})();
+
 const SB='https://lsffbioatihkjtiutgma.supabase.co', KEY='sb_publishable_Bx6iHefBbFc7dHy3CwEvmA_oLfVM36r';
 let token=null, serial=0, timer=null;
 const $=id=>document.getElementById(id);
@@ -10299,7 +10337,7 @@ window.addEventListener('ps-auth-session',e=>{const next=e.detail?.merchant?e.de
 #psFlipBack .ps161-service .ps161-title{display:inline-block;}
 #psFlipBack .ps161-description{font-weight:750;font-size:clamp(14px,4.8cqw,38px);line-height:1.15;margin-top:5px;overflow-wrap:anywhere;max-height:2.3em;overflow:auto;}
 </style>
-<!-- V6.187 TEST -->
+<!-- V6.188 TEST -->
 <style id="ps165-gauge">#progressPage .gauge-visual{aspect-ratio:560/360!important;margin:12px auto 0}#progressPage .gauge-value{top:48%!important}#progressPage .gauge-label{font-size:clamp(11px,3.2vw,17px);transform:translate(-50%,-50%)}#progressPage .gauge-scale-final{margin-top:-12px}</style><style id="ps167-harmony">
 #progressPage,#progressPage :is(h1,h2,button,strong,small,span,p,.gauge-value,.gauge-label,.gauge-scale-final,div){font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,-apple-system,sans-serif!important}
 #progressPage .gauge-value,#progressPage .gauge-value *{font-weight:950!important;letter-spacing:-.035em!important}
