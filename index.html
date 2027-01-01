@@ -18892,7 +18892,7 @@ const wrap=$('merchantMode')?.querySelector('.mc-wrap');if(wrap&&!$('mc-appointm
 const side=$('merchantMode')?.querySelector('.ps642-sidebar, .ps-pc-sidebar, .ps-merchant-sidebar, .mc-sidebar');if(side&&!side.querySelector('.ps-rdv-sidebar')){const b=document.createElement('button');b.className='ps-rdv-sidebar';b.textContent='▦  Rendez-vous';b.onclick=open;side.append(b)}
 }
 async function garages(){if(!merchantToken)return;garageList=await api(merchantToken,'garages?select=id,nom,ville');const select=$('psRdvGarage');if(select){select.innerHTML=garageList.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.nom||('Point S '+g.ville))+'</option>').join('');const current=garageList.find(g=>String(g.ville).toLowerCase()===currentGarage().toLowerCase());if(current)select.value=current.id}}
-function open(){mount();if(typeof window.merchantView==='function')window.merchantView('appointments');else document.querySelectorAll('#merchantMode .mc-view').forEach(v=>v.classList.toggle('active',v.id==='mc-appointments'));garages().catch(showError);list().catch(showError)}
+function open(){mount();if(typeof window.merchantView==='function')window.merchantView('appointments');else document.querySelectorAll('#merchantMode .mc-view').forEach(v=>v.classList.toggle('active',v.id==='mc-appointments'));if(pc177())garages().catch(showError);list().catch(showError)}
 function ps109Nav(){const nav=$('merchantMode')?.querySelector('nav.mc-swipe-menu');if(!nav)return;let b=nav.querySelector('.ps109-nav');if(!b){b=document.createElement('button');b.type='button';b.className='ps109-nav';b.dataset.v='appointments';b.title='Rendez-vous';b.setAttribute('aria-label','Rendez-vous');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg>Rendez-vous';b.onclick=()=>open();const clients=nav.querySelector('[data-v="clients"]');if(clients)clients.after(b);else nav.append(b);}const active=$('mc-appointments')?.classList.contains('active')===true;if(active){nav.querySelectorAll('button.active:not(.ps109-nav)').forEach(x=>x.classList.remove('active'));}b.classList.toggle('active',active);}
 let ps109Pending=false;function ps109Schedule(){if(ps109Pending)return;ps109Pending=true;requestAnimationFrame(()=>{ps109Pending=false;ps109Nav()})}new MutationObserver(ps109Schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});ps109Schedule();
 function showError(e){if($('psRdvList'))$('psRdvList').textContent='Impossible de charger les rendez-vous : '+e.message}
@@ -19439,170 +19439,315 @@ return {load,check}
 })();
 
 
+/* V6.201 — planning mobile validé ; RPC et autorisations existants. */
+const mobile201=(()=>{
+ const TZ='Europe/Paris';
+ const fmtDate=new Intl.DateTimeFormat('sv-SE',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'});
+ const fmtTime=new Intl.DateTimeFormat('fr-FR',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ const noon=k=>new Date(k+'T12:00:00Z'), iso=d=>d.toISOString().slice(0,10);
+ const day=v=>fmtDate.format(new Date(v)), today=()=>day(Date.now()), hour=v=>fmtTime.format(new Date(v));
+ const add=(k,n)=>iso(new Date(+noon(k)+n*86400000));
+ const monthStart=k=>k.slice(0,7)+'-01';
+ const shiftMonth=(k,n)=>{const d=noon(k);return iso(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n,1,12)))};
+ const label=(k,options)=>noon(k).toLocaleDateString('fr-FR',{timeZone:TZ,...options});
+ const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+ const clean=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ const cleanPlate=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const name=c=>[c?.prenom,c?.nom].filter(Boolean).join(' ')||'Client';
+ const length=r=>Math.round((Date.parse(r.fin)-Date.parse(r.debut))/60000);
+ const durationLabel=n=>n>=60?Math.floor(n/60)+' h'+(n%60?' '+String(n%60).padStart(2,'0'):''):n+' min';
+ const services=['Montage pneus','Vidange','Géométrie','Freinage','Révision','Climatisation','Diagnostic','Contrôle / entretien'];
+ const durations=[15,30,45,60,90,120,180,240,480];
+ const paths={back:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',search:'M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2',car:'M3 17v-6l3-6h12l3 6v6H3zm0-6h18M6 14h2m8 0h2M5 17v3m14-3v3',plus:'M12 5v14M5 12h14',down:'M5 9l7 7 7-7'};
+ const icon=k=>'<svg class="p201-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
+ const opt=(value,text)=>'<option value="'+esc(value)+'">'+esc(text)+'</option>';
+ let root=null,gs=[],garage=null,selectedDay=today(),rows=[],people={},vehicles={},loaded=false,loading=false,error='',seq=0,stage='list',formEpoch=0,formBusy=false,switching=false,searchTimer=null,initialized=false,lastLoad=0;
+ const Q=s=>root?.querySelector(s), active=()=>!pc177()&&!!merchantToken&&$('mc-appointments')?.classList.contains('active');
+ const valid=(n,t)=>n===seq&&t===merchantToken&&active()&&root?.isConnected;
+ const post=(t,rpc,data)=>api(t,'rpc/'+rpc,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ function monthDays(k){const first=monthStart(k),count=(+noon(shiftMonth(first,1))-(+noon(first)))/86400000;return {first,count,offset:(noon(first).getUTCDay()+6)%7,days:Array.from({length:count},(_,i)=>add(first,i))}}
+ function onDay(r,k){try{return day(r.debut)<=k&&day(Date.parse(r.fin)-1)>=k}catch{return false}}
+ function monthRows(r,k){const m=monthStart(k);return (onDay(r,m)||onDay(r,add(shiftMonth(m,1),-1))||(day(r.debut)>=m&&day(r.debut)<shiftMonth(m,1)))}
+ const order=(a,b)=>Date.parse(a.debut)-Date.parse(b.debut)||String(a.id).localeCompare(String(b.id));
+ function status(r){return r.statut==='annule'?'Annulé':r.statut==='termine'?'Terminé':r.statut==='confirme'?'Confirmé':(r.statut||'À vérifier')}
+ function statusClass(r){return r.statut==='confirme'?'confirmed':r.statut==='annule'?'cancelled':r.statut==='termine'?'done':'other'}
+ function escapeHome(){if(formBusy)return;reset();window.merchantView?.('dashboard')}
+ function scrollTop(){const m=$('merchantMode');if(m)m.scrollTop=0;root?.scrollIntoView?.({block:'start',behavior:'auto'})}
+ function reset(){
+  seq++;formEpoch++;clearTimeout(searchTimer);
+  root?.remove();const v=$('mc-appointments');v?.classList.remove('ps201-ready');
+  root=null;gs=[];garage=null;rows=[];people={};vehicles={};loaded=loading=formBusy=false;stage='list';initialized=false;selectedDay=today();error='';lastLoad=0;
+ }
+ function mount(){
+  if(root?.isConnected)return;
+  const view=$('mc-appointments');if(!view)return;
+  root=document.createElement('section');root.id='psMobilePlanner201';view.prepend(root);view.classList.add('ps201-ready');
+ }
+ function header(title,sub='',isForm=false){
+  return '<header class="p201-header"><button type="button" class="p201-back" data-p201-back aria-label="'+(isForm?'Retour au planning':'Retour à l’accueil')+'">'+icon('back')+'</button><div><h1>'+esc(title)+'</h1>'+(sub?'<p>'+esc(sub)+'</p>':'')+'</div><span class="p201-header-spacer"></span></header>';
+ }
+ function setCity(g){
+  garage=g;const s=$('mcGarage');if(!s)return;
+  const o=Array.from(s.options||[]).find(x=>clean(x.value)===clean(g.ville));
+  if(o&&s.value!==o.value){switching=true;try{s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}))}finally{switching=false}}
+ }
+ function renderList(){
+  if(!root)return;
+  stage='list';
+  root.innerHTML=header('PLANNING','Rendez-vous')+
+  '<div class="p201-garage-wrap"><select class="p201-garage" aria-label="Garage" id="p201Garage">'+(gs.length?gs.map(g=>opt(g.id,g.nom||'Point S '+g.ville)).join(''):opt('','Garage en cours de chargement…'))+'</select>'+icon('down')+'</div>'+
+  '<section class="p201-calendar" aria-label="Calendrier"><div class="p201-month"><button type="button" data-prev aria-label="Mois précédent">'+icon('back')+'</button><h2 id="p201Month"></h2><button type="button" data-next aria-label="Mois suivant">'+icon('next')+'</button></div><div class="p201-weekdays">'+['Lu','Ma','Me','Je','Ve','Sa','Di'].map(x=>'<span>'+x+'</span>').join('')+'</div><div class="p201-days" id="p201Days"></div></section>'+
+  '<section class="p201-agenda" aria-label="Rendez-vous de la journée"><div class="p201-dayhead"><h2 id="p201DateLabel"></h2><span id="p201Count"></span></div><div class="p201-daytools"><button type="button" id="p201Today" hidden>Aujourd’hui</button></div><div id="p201Agenda" aria-live="polite"></div></section>'+
+  '<div class="p201-bottom"><button class="p201-primary" id="p201New" type="button">'+icon('plus')+' Nouveau rendez-vous</button></div>';
+  Q('[data-p201-back]').onclick=escapeHome;
+  Q('#p201Garage').disabled=!gs.length;Q('#p201Garage').value=garage?.id||'';
+  Q('#p201Garage').onchange=()=>{const g=gs.find(x=>x.id===Q('#p201Garage').value);if(g){setCity(g);load(false,true)}};
+  function move(n){const k=shiftMonth(selectedDay,n);selectedDay=monthStart(today())===k?today():k;load(false,true)}
+  Q('[data-prev]').onclick=()=>move(-1);Q('[data-next]').onclick=()=>move(1);
+  Q('#p201Today').onclick=()=>{const k=today();if(monthStart(k)!==monthStart(selectedDay)){selectedDay=k;load(false,true)}else{selectedDay=k;paint()}}
+  Q('#p201New').onclick=()=>openForm(null);
+  paint()
+ }
+ function paint(){
+  if(stage!=='list'||!Q('#p201Days'))return;
+  const m=monthDays(selectedDay),td=today();
+  Q('#p201Month').textContent=cap(label(m.first,{month:'long',year:'numeric'}));
+  const grid=Q('#p201Days');grid.replaceChildren();
+  for(let i=0;i<m.offset;i++){const blank=document.createElement('span');blank.setAttribute('aria-hidden','true');grid.append(blank)}
+  for(const k of m.days){
+   const b=document.createElement('button');b.type='button';b.className='p201-day'+(k===selectedDay?' selected':'')+(k===td?' today':'');
+   const count=loaded?rows.filter(r=>r.statut!=='annule'&&onDay(r,k)).length:0;
+   b.innerHTML='<span>'+noon(k).getUTCDate()+'</span>'+(count?'<i aria-hidden="true"></i>':'');
+   b.setAttribute('aria-label',cap(label(k,{weekday:'long',day:'numeric',month:'long'}))+(count?', '+count+' rendez-vous':''));
+   b.setAttribute('aria-pressed',String(k===selectedDay));if(k===td)b.setAttribute('aria-current','date');
+   b.onclick=()=>{selectedDay=k;paint()};grid.append(b)
+  }
+  Q('#p201DateLabel').textContent=cap(label(selectedDay,{weekday:'long',day:'numeric',month:'long'}));
+  Q('#p201Today').hidden=selectedDay===td;
+  Q('#p201New').disabled=!garage||loading||!loaded;
+  const area=Q('#p201Agenda');area.replaceChildren();Q('#p201Count').textContent='';
+  if(loading&&!loaded){area.innerHTML='<p class="p201-empty" role="status">Chargement du planning…</p>';return}
+  if(error&&!loaded){
+   const p=document.createElement('p');p.className='p201-empty p201-error';p.textContent=error;
+   const retry=document.createElement('button');retry.type='button';retry.className='p201-secondary';retry.textContent='Réessayer';retry.onclick=()=>load(false,true);area.append(p,retry);return;
+  }
+  const visible=rows.filter(r=>onDay(r,selectedDay)).sort(order);
+  Q('#p201Count').textContent=visible.length+' rendez-vous';
+  if(!visible.length){area.innerHTML='<p class="p201-empty">Aucun rendez-vous prévu pour cette journée.</p>'}
+  else{
+   const timeline=document.createElement('div');timeline.className='p201-timeline';
+   for(const r of visible){
+    const row=document.createElement('div');row.className='p201-row';
+    const stamp=document.createElement('span');stamp.className='p201-time';stamp.textContent=hour(r.debut);
+    if(day(r.debut)!==selectedDay)stamp.title='Commencé le '+label(day(r.debut),{day:'numeric',month:'long'});
+    const marker=document.createElement('span');marker.className='p201-marker';marker.setAttribute('aria-hidden','true');
+    const card=document.createElement('button');card.type='button';card.className='p201-card';
+    card.innerHTML='<span class="p201-service"><i class="'+statusClass(r)+'" aria-hidden="true"></i><strong>'+esc(r.prestation||'Rendez-vous')+'</strong></span><small>'+esc(name(people[r.client_id])+' · '+durationLabel(length(r)))+'</small>';
+    if(r.statut!=='confirme'||r.immobilise){const state=document.createElement('span');state.className='p201-status';state.textContent=r.immobilise?'Véhicule immobilisé':status(r);card.append(state)}
+    card.setAttribute('aria-label',hour(r.debut)+', '+name(people[r.client_id])+', '+(r.prestation||'Rendez-vous')+', '+status(r));
+    card.onclick=()=>details(r);row.append(stamp,marker,card);timeline.append(row)
+   }
+   area.append(timeline);
+  }
+  if(error){const p=document.createElement('p');p.className='p201-error';p.textContent=error;area.append(p)}
+ }
+ async function pages(t,path){
+  const out=[];for(let i=0;;i+=400){const chunk=await api(t,path+'&limit=400&offset='+i);if(!Array.isArray(chunk))throw Error('Réponse de planning invalide.');out.push(...chunk);if(chunk.length<400)return out}
+ }
+ async function byIds(t,table,fields,ids){
+  const arr=[...new Set(ids.filter(Boolean))],map={};for(let i=0;i<arr.length;i+=75){const data=await api(t,table+'?select='+fields+'&id=in.('+arr.slice(i,i+75).map(encodeURIComponent).join(',')+')');for(const r of data)map[r.id]=r}return map
+ }
+ async function load(soft=false,force=false){
+  if(!active()||stage==='form'||stage==='details'||(soft&&loading))return;
+  mount();if(!root)return;
+  const n=++seq,t=merchantToken,place=currentGarage();
+  const oldGarage=garage?.id,oldRows=rows;
+  if(!initialized){selectedDay=today();initialized=true}
+  const keep=soft&&loaded;
+  if(!keep){loaded=false;rows=[];people={};vehicles={};error='';loading=true;renderList()}
+  else loading=true;
+  try{
+   const available=await api(t,'garages?select=id,nom,ville&actif=eq.true&order=ville');
+   if(!valid(n,t))return;
+   gs=available.filter(x=>['ajaccio','alata'].includes(clean(x.ville)));
+   const g=gs.find(x=>clean(x.ville)===clean(place))||gs.find(x=>x.id===garage?.id)||gs[0];
+   if(!g)throw Error('Aucun garage autorisé pour ce compte.');
+   if(clean(g.ville)!==clean(place))setCity(g);else garage=g;
+   const first=monthStart(selectedDay),end=shiftMonth(first,1);
+   const from=paris177(first,'00:00'),to=paris177(end,'00:00');
+   const list=await pages(t,'rendez_vous_fidelite?select=id,client_id,garage_id,debut,fin,prestation,note_interne,statut,vehicule_id,updated_at,immobilise&garage_id=eq.'+encodeURIComponent(g.id)+'&supprime_le=is.null&immobilise=eq.false&debut=lt.'+encodeURIComponent(to.toISOString())+'&fin=gt.'+encodeURIComponent(from.toISOString())+'&order=debut,id');
+   if(!valid(n,t))return;
+   const scoped=list.filter(r=>r.garage_id===g.id&&!r.immobilise&&monthRows(r,first));
+   const [pp,vv]=await Promise.all([byIds(t,'clients','id,prenom,nom,code_client',scoped.map(x=>x.client_id)),byIds(t,'vehicules','id,client_id,immatriculation',scoped.map(x=>x.vehicule_id))]);
+   if(!valid(n,t))return;
+   rows=scoped;people=pp;vehicles=vv;loaded=true;error='';loading=false;lastLoad=Date.now();
+   if(stage==='list'){if(keep&&oldGarage===garage?.id&&Q('#p201Days'))paint();else renderList()}
+  }catch(e){if(valid(n,t)){loading=false;lastLoad=Date.now();error='Planning indisponible : '+e.message;if(!keep||oldGarage!==garage?.id){loaded=false;rows=[];people={};vehicles={}}else rows=oldRows;renderList()}}
+  finally{if(n===seq)loading=false}
+ }
+ function backList(){if(formBusy)return;formEpoch++;clearTimeout(searchTimer);stage='list';renderList();scrollTop();load(true)}
+ function details(r){
+  if(!loaded||!root||formBusy)return;stage='details';formEpoch++;
+  root.innerHTML=header('Rendez-vous','',true)+'<section class="p201-form-card p201-detail"><h2>'+esc(r.prestation||'Rendez-vous')+'</h2><p>'+esc(name(people[r.client_id]))+'</p><p>'+esc(cap(label(day(r.debut),{weekday:'long',day:'numeric',month:'long'}))+' · '+hour(r.debut)+' – '+hour(r.fin))+'</p><p>'+esc(durationLabel(length(r))+' · '+status(r))+'</p>'+(vehicles[r.vehicule_id]?.immatriculation?'<p>Immatriculation : '+esc(vehicles[r.vehicule_id].immatriculation)+'</p>':'')+(r.note_interne?'<div class="p201-internal"><strong>Note interne</strong><p>'+esc(r.note_interne)+'</p></div>':'')+'<div class="p201-actions">'+(r.statut==='confirme'&&!r.immobilise?'<button type="button" class="p201-primary" data-edit>Modifier le rendez-vous</button><button type="button" class="p201-secondary" data-status="termine">Marquer comme terminé</button><button type="button" class="p201-secondary p201-danger" data-status="annule">Annuler le rendez-vous</button>':'')+(r.statut==='annule'&&!r.immobilise?'<button type="button" class="p201-secondary" data-status="confirme">Confirmer de nouveau</button>':'')+'</div><p class="p201-message" role="status"></p></section>';
+  Q('[data-p201-back]').onclick=backList;
+  if(Q('[data-edit]'))Q('[data-edit]').onclick=()=>openForm(r);
+  for(const b of root.querySelectorAll('[data-status]'))b.onclick=async()=>{
+   if(formBusy)return;const value=b.dataset.status,t=merchantToken,e=formEpoch;
+   if(!confirm((value==='annule'?'Annuler':value==='termine'?'Terminer':'Confirmer de nouveau')+' ce rendez-vous ?'))return;
+   const message=Q('.p201-message');formBusy=true;b.disabled=true;message.textContent='Enregistrement…';
+   try{
+    const current=await api(t,'rendez_vous_fidelite?select=id,updated_at,statut,supprime_le&supprime_le=is.null&id=eq.'+encodeURIComponent(r.id));
+    if(e!==formEpoch||t!==merchantToken||!active())return;
+    if(current.length!==1||current[0].updated_at!==r.updated_at)throw Error('Rendez-vous modifié ailleurs. Revenez au planning pour actualiser.');
+    const saved=await post(t,'ps_modifier_rendez_vous',{p_rdv_id:r.id,p_statut:value});
+    if(e!==formEpoch||t!==merchantToken)return;
+    if(typeof saved!=='string'||!saved)throw Error('Résultat incertain. Vérifiez le planning.');
+    formBusy=false;stage='list';await load(false,true);scrollTop()
+   }catch(x){if(e===formEpoch&&t===merchantToken)message.textContent=x.message}
+   finally{if(e===formEpoch){formBusy=false;b.disabled=false}}
+  };
+  scrollTop()
+ }
+ function defaultTime(k){
+  if(k!==today())return '09:00';
+  const h=hour(Date.now()),m=(+h.slice(0,2))*60+(+h.slice(-2)),n=Math.max(540,Math.ceil((m+1)/15)*15);
+  return n>=1440?'23:59':String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
+ }
+ function openForm(r){
+  if(!garage||!loaded||formBusy||r&&r.statut!=='confirme')return;
+  stage='form';const e=++formEpoch,t=merchantToken;let person=r?people[r.client_id]:null,vs=[],vehicleReady=false,searchRun=0,vehicleRun=0,uncertain=false,vehicleAdded=false;
+  const d=r?day(r.debut):selectedDay,service=r?.prestation||'',dur=r?length(r):45;
+  root.innerHTML=header(r?'Modifier le rendez-vous':'Nouveau rendez-vous','',true)+
+  '<form class="p201-form" novalidate><section class="p201-form-card">'+
+  '<label for="p201Client">Client</label><div class="p201-control p201-icon-field">'+icon('search')+'<input id="p201Client" autocomplete="off" type="search" placeholder="Nom, prénom ou code client" '+(r?'readonly':'')+'></div><div id="p201Matches" class="p201-matches" aria-live="polite"></div><div id="p201Selected" class="p201-selected" hidden></div>'+
+  '<label for="p201Service">Prestation</label><div class="p201-control p201-select">'+ '<select id="p201Service" required>'+opt('','Choisir une prestation')+services.map(x=>opt(x,x)).join('')+opt('__custom','Autre prestation')+'</select>'+icon('down')+'</div><div id="p201CustomServiceWrap" hidden><label for="p201CustomService">Préciser la prestation</label><input id="p201CustomService" maxlength="500" placeholder="Description de la prestation"></div>'+
+  '<label for="p201FormDate">Date</label><div class="p201-control p201-icon-field">'+icon('calendar')+'<input id="p201FormDate" type="date" required></div>'+
+  '<div class="p201-pair"><div><label for="p201FormTime">Heure</label><div class="p201-control p201-icon-field">'+icon('clock')+'<input id="p201FormTime" type="time" required></div></div><div><label for="p201Duration">Durée</label><div class="p201-control p201-select"><select id="p201Duration">'+durations.map(n=>opt(n,durationLabel(n))).join('')+opt('custom','Autre durée')+'</select>'+icon('down')+'</div></div></div><div id="p201CustomDurationWrap" hidden><label for="p201CustomDuration">Durée en minutes</label><input id="p201CustomDuration" type="number" min="1" max="1440" step="1" inputmode="numeric"></div>'+
+  '<label for="p201FormGarage">Garage</label><div class="p201-control p201-select"><select id="p201FormGarage" required>'+gs.map(g=>opt(g.id,g.nom||'Point S '+g.ville)).join('')+'</select>'+icon('down')+'</div>'+
+  '<label for="p201Plate">Immatriculation <small>(optionnel)</small></label><div class="p201-control p201-icon-field">'+icon('car')+'<input id="p201Plate" autocomplete="off" maxlength="30" placeholder="Ex. : AB-123-CD" autocapitalize="characters" list="p201Vehicles" disabled></div><datalist id="p201Vehicles"></datalist><p class="p201-platehint" id="p201PlateHint" hidden></p>'+
+  '<button class="p201-note-toggle" type="button" id="p201NoteToggle" aria-expanded="false">'+icon('plus')+' Ajouter une note interne</button><div id="p201NoteWrap" hidden><label for="p201Note">Note interne (invisible pour le client)</label><textarea id="p201Note" rows="3" maxlength="10000" placeholder="Information utile au garage"></textarea></div></section>'+
+  '<p class="p201-message" role="status" aria-live="polite"></p><div class="p201-bottom"><button type="submit" class="p201-primary p201-save">'+(r?'Enregistrer les modifications':'Enregistrer le rendez-vous')+'</button></div></form>';
+  const form=Q('form'),msg=Q('.p201-message'),saveBtn=Q('.p201-save'),client=Q('#p201Client'),matches=Q('#p201Matches'),plate=Q('#p201Plate'),hint=Q('#p201PlateHint');
+  const current=()=>e===formEpoch&&t===merchantToken&&active()&&form.isConnected;
+  const say=s=>{msg.textContent=s};
+  Q('[data-p201-back]').onclick=()=>{if(!formBusy)backList()};
+  Q('#p201Service').value=services.includes(service)?service:service?'__custom':'';
+  Q('#p201CustomService').value=services.includes(service)?'':service;
+  const toggleService=()=>{Q('#p201CustomServiceWrap').hidden=Q('#p201Service').value!=='__custom'};Q('#p201Service').onchange=toggleService;toggleService();
+  Q('#p201FormDate').value=d;Q('#p201FormTime').value=r?hour(r.debut):defaultTime(d);
+  Q('#p201Duration').value=durations.includes(dur)?String(dur):'custom';Q('#p201CustomDuration').value=String(dur);
+  const toggleDuration=()=>Q('#p201CustomDurationWrap').hidden=Q('#p201Duration').value!=='custom';Q('#p201Duration').onchange=toggleDuration;toggleDuration();
+  Q('#p201FormGarage').value=r?.garage_id||garage.id;
+  Q('#p201Note').value=r?.note_interne||'';
+  const toggleNote=(open)=>{Q('#p201NoteWrap').hidden=!open;Q('#p201NoteToggle').setAttribute('aria-expanded',String(open));Q('#p201NoteToggle').innerHTML=icon('plus')+(open?' Masquer la note interne':' Ajouter une note interne')};
+  Q('#p201NoteToggle').onclick=()=>toggleNote(Q('#p201NoteWrap').hidden);toggleNote(!!r?.note_interne);
+  function plateHint(){
+   const value=plate.value.trim(),match=vs.find(v=>cleanPlate(v.immatriculation)===cleanPlate(value)&&value);
+   hint.hidden=!value||!vehicleReady;hint.textContent=match?'Véhicule déjà enregistré.':'Cette plaque sera ajoutée à la fiche du client.'
+  }
+  plate.oninput=plateHint;
+  async function getVehicles(p,preserve=false){
+   const id=++vehicleRun;vehicleReady=false;plate.disabled=true;
+   if(!preserve)plate.value='';
+   hint.hidden=false;hint.textContent='Recherche des véhicules…';Q('#p201Vehicles').replaceChildren();
+   try{
+    const data=await api(t,'vehicules?select=id,client_id,immatriculation&client_id=eq.'+encodeURIComponent(p.id)+'&order=immatriculation');
+    if(!current()||vehicleRun!==id||person?.id!==p.id)return;
+    vs=data.filter(v=>v.client_id===p.id);vehicleReady=true;plate.disabled=false;
+    const dl=Q('#p201Vehicles');for(const v of vs){if(!v.immatriculation)continue;const o=document.createElement('option');o.value=v.immatriculation;dl.append(o)}
+    if(r?.vehicule_id&&preserve){const linked=vs.find(v=>v.id===r.vehicule_id);if(linked)plate.value=linked.immatriculation||'';else{plate.disabled=true;vehicleReady=false;hint.textContent='Véhicule inaccessible. Le lien existant sera conservé.';return}}
+    plateHint();
+   }catch(ex){if(current()&&vehicleRun===id){vehicleReady=false;plate.disabled=true;hint.hidden=false;hint.textContent='Véhicules indisponibles. Le rendez-vous peut être enregistré sans ajouter de plaque.'}}
+  }
+  function choose(p,editing=false){
+   person=p;searchRun++;matches.replaceChildren();client.value=name(p);
+   Q('#p201Selected').hidden=false;Q('#p201Selected').textContent='✓ '+name(p)+(p.code_client?' · N° '+p.code_client:'');
+   say('');getVehicles(p,editing)
+  }
+  if(r&&person)choose(person,true);
+  else if(r&&!person){person={id:r.client_id};client.value='Client';Q('#p201Selected').hidden=false;Q('#p201Selected').textContent='Client du rendez-vous';getVehicles(person,true)}
+  client.oninput=()=>{
+   if(r)return;
+   person=null;vs=[];vehicleReady=false;vehicleRun++;searchRun++;clearTimeout(searchTimer);plate.value='';plate.disabled=true;hint.hidden=true;matches.replaceChildren();Q('#p201Selected').hidden=true;say('');
+   const term=client.value.trim().replace(/[^\p{L}\d -]/gu,'');
+   if(term.length<2)return;const run=searchRun;
+   searchTimer=setTimeout(async()=>{
+    if(!current()||run!==searchRun)return;
+    matches.textContent='Recherche…';
+    try{
+     const words=term.split(/\s+/).slice(0,4).map(w=>'or(nom.ilike.*'+encodeURIComponent(w)+'*,prenom.ilike.*'+encodeURIComponent(w)+'*)');
+     const filter=/^\d{6}$/.test(term)?'code_client=eq.'+term:'and=('+words.join(',')+')';
+     const found=await api(t,'clients?select=id,prenom,nom,code_client&'+filter+'&order=nom,prenom&limit=30');
+     if(!current()||run!==searchRun)return;
+     matches.replaceChildren();
+     if(!found.length){matches.textContent='Aucun client trouvé.';return}
+     for(const p of found){const b=document.createElement('button');b.type='button';b.textContent=name(p)+(p.code_client?' · '+p.code_client:'');b.onclick=()=>choose(p);matches.append(b)}
+    }catch(x){if(current()&&run===searchRun)matches.textContent='Recherche indisponible. Réessayez.'}
+   },240);
+  };
+  form.onsubmit=async ev=>{
+   ev.preventDefault();if(!current()||formBusy||uncertain)return;
+   if(!person){say('Sélectionnez un client dans les résultats.');client.focus();return}
+   const service=Q('#p201Service').value==='__custom'?Q('#p201CustomService').value.trim():Q('#p201Service').value.trim();
+   const k=Q('#p201FormDate').value,time=Q('#p201FormTime').value;
+   const duration=Number(Q('#p201Duration').value==='custom'?Q('#p201CustomDuration').value:Q('#p201Duration').value);
+   const g=gs.find(x=>x.id===Q('#p201FormGarage').value);
+   const start=paris177(k,time),note=Q('#p201Note').value.trim(),rawPlate=plate.value.trim().toUpperCase();
+   if(!service||service.length>500){say('Indiquez une prestation (500 caractères maximum).');return}
+   if(!k||!time||!Number.isFinite(+start)||!Number.isInteger(duration)||duration<1||duration>1440){say('Vérifiez la date, l’heure et la durée.');return}
+   if(+start<=Date.now()&&(!r||+start!==Date.parse(r.debut))){say('Choisissez une date et une heure à venir.');return}
+   if(!g){say('Sélectionnez un garage autorisé.');return}
+   if(note.length>10000){say('La note interne est trop longue.');return}
+   if(rawPlate&&!cleanPlate(rawPlate)){say('Vérifiez l’immatriculation.');return}
+   if(rawPlate&&!vehicleReady){say('Attendez le chargement des véhicules ou effacez la plaque.');return}
+   if(g.id!==garage.id&&!confirm('Enregistrer ce rendez-vous chez '+(g.nom||g.ville)+' ?'))return;
+   formBusy=true;saveBtn.disabled=true;form.inert=true;say('Enregistrement sécurisé…');
+   let writeSent=false;
+   try{
+    let vehicleId=r?.vehicule_id||null;
+    if(vehicleReady){
+     if(rawPlate){
+      /* Relecture au moment de la sauvegarde : ne pas recréer une plaque existante. */
+      const fresh=await api(t,'vehicules?select=id,client_id,immatriculation&client_id=eq.'+encodeURIComponent(person.id));
+      if(!current())return;
+      const hit=fresh.find(v=>v.client_id===person.id&&cleanPlate(v.immatriculation)===cleanPlate(rawPlate));
+      if(hit)vehicleId=hit.id;
+      else{
+       const id=await post(t,'ps_ajouter_vehicule_client',{p_client_id:person.id,p_immatriculation:rawPlate,p_marque:'',p_modele:''});
+       if(!current())return;
+       if(typeof id!=='string'||!id)throw Error('Véhicule : résultat incertain. Vérifiez la fiche client.');
+       vehicleId=id;vehicleAdded=true;
+      }
+     }else if(!r?.vehicule_id||vs.find(v=>v.id===r.vehicule_id)?.immatriculation)vehicleId=null;
+    }
+    if(!current())return;
+    writeSent=true;
+    const id=await post(t,'ps_enregistrer_rdv_planning',{p_client_id:person.id,p_garage_id:g.id,p_debut:start.toISOString(),p_fin:new Date(+start+duration*60000).toISOString(),p_prestation:service,p_note_interne:note||null,p_vehicule_id:vehicleId,p_rdv_id:r?.id||null,p_version:r?.updated_at||null});
+    if(!current())return;
+    if(typeof id!=='string'||!id)throw Error('Résultat de réservation incertain.');
+    formBusy=false;form.inert=false;formEpoch++;stage='list';selectedDay=k;setCity(g);await load(false,true);scrollTop()
+   }catch(x){
+    if(!current())return;
+    const network=x instanceof TypeError||/network|fetch|load failed|timeout|erreur 5\d\d|résultat de réservation incertain/i.test(x.message);
+    if(writeSent&&network){uncertain=true;say('Résultat incertain. Revenez au planning et vérifiez si le rendez-vous existe avant de réessayer.')}
+    else say((vehicleAdded?'Véhicule ajouté à la fiche client. ':'')+'Enregistrement impossible : '+x.message)
+   }finally{if(current()){formBusy=false;form.inert=false;saveBtn.disabled=uncertain}}
+  };
+  scrollTop()
+ }
+ function check(){
+  if(!active()){if(root)reset();return}if(document.hidden)return;
+  if(!root?.isConnected){load();return}
+  if(stage==='list'&&!loading&&Date.now()-lastLoad>30000)load(true)
+ }
+ document.addEventListener('change',ev=>{if(ev.target.id==='mcGarage'&&!switching&&active()&&stage==='list')load(false,true)},true);
+ setInterval(check,1200);
+ return {load,reset,monthDays,onDay,day,hour,shiftMonth,durationLabel,defaultTime};
+})();
+
 async function list(){
  if(pc177())return pit179.load();
- if(!merchantToken||!$('psRdvList'))return;
- const now=new Date();
- const seq=++load177,t=merchantToken,pc=pc177();
- const state177=window.psRdvCalendarState??={mode:'all',day:null,anchor:null};
- const rights=pc?await(roles177??=rights177(t)):[];
- if(seq!==load177||t!==merchantToken)return;
- if(!rights.length&&state177.mode==='trash')state177.mode='all';
- const trash=state177.mode==='trash';
- const rows=await api(t,'rendez_vous_fidelite?select=id,client_id,garage_id,debut,fin,prestation,note_interne,statut,supprime_le,supprime_par&supprime_le='+(trash?'not.is.null':'is.null')+'&order=debut.desc&limit=500');
- if(seq!==load177||t!==merchantToken)return;
- const root=$('psRdvList');root.replaceChildren();
- if(!window.psRdvCalendarState)window.psRdvCalendarState={mode:'all',day:null,anchor:null};
- const state=window.psRdvCalendarState;
- const tz='Europe/Paris';
- const dateKey=d=>new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
- const todayKey=dateKey(now);
- const shiftDay=(key,amount)=>{const [y,m,d]=key.split('-').map(Number);const x=new Date(Date.UTC(y,m-1,d+amount,12));return x.toISOString().slice(0,10)};
- const displayDay=key=>{const [y,m,d]=key.split('-').map(Number);return new Date(Date.UTC(y,m-1,d,12))};
- const available=new Set(rows.map(r=>dateKey(new Date(r.debut))));
- if(!state.anchor)state.anchor=todayKey;
- const calendar=document.createElement('div');calendar.className='ps-v691-calendar';
- const monthHeading=document.createElement('div');monthHeading.className='ps-v692-planning-heading';const monthTitle=document.createElement('strong');monthTitle.textContent='Mon planning';monthHeading.append(monthTitle);const titleGroup=document.createElement('div');titleGroup.className='ps-v6100-title-group';const iconWrap=document.createElement('div');iconWrap.innerHTML='<span class="ps-v6100-icon" aria-hidden="true"><img class="ps-v6102-planning-icon" alt="" src="data:image/webp;base64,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"></span>';const titleCopy=document.createElement('div');titleCopy.className='ps-v6100-title-copy';titleCopy.append(monthTitle);const subtitle=document.createElement('small');subtitle.textContent='Consultez le détail de votre planning par date et par statut.';titleCopy.append(subtitle);titleGroup.append(iconWrap,titleCopy);monthHeading.append(titleGroup);const monthLabel=document.createElement('span');monthLabel.className='ps-v692-month';monthLabel.textContent=new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric',timeZone:'UTC'}).format(displayDay(state.anchor));const monthControls=document.createElement('div');monthControls.className='ps-v697-month-controls';
- const monthBack=document.createElement('button');monthBack.type='button';monthBack.className='ps-v697-month-arrow';monthBack.textContent='‹';monthBack.setAttribute('aria-label','Mois précédent');
- const monthNext=document.createElement('button');monthNext.type='button';monthNext.className='ps-v697-month-arrow';monthNext.textContent='›';monthNext.setAttribute('aria-label','Mois suivant');
- const changeMonth=(step)=>{const d=displayDay(state.anchor);const target=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+step,1));state.anchor=target.toISOString().slice(0,10);state.day=null;list();};
- monthBack.onclick=()=>changeMonth(-1);monthNext.onclick=()=>changeMonth(1);
- monthControls.append(monthBack,monthLabel,monthNext);if(pc){const today=document.createElement('button');today.className='today177';today.textContent='Aujourd’hui';today.onclick=()=>{state.anchor=todayKey;state.day=null;list().catch(showError)};monthHeading.append(today)}monthHeading.append(monthControls);calendar.append(monthHeading);
- const rail=document.createElement('div');rail.className='ps-v691-rail';
- const backBtn=document.createElement('button');backBtn.type='button';backBtn.className='ps-v691-arrow';backBtn.textContent='‹';backBtn.setAttribute('aria-label','Jours précédents');
- backBtn.onclick=()=>{state.anchor=shiftDay(state.anchor,-7);list()};rail.append(backBtn);
- const days=document.createElement('div');days.className='ps-v691-days';
- const weekStart=shiftDay(state.anchor,pc?-((displayDay(state.anchor).getUTCDay()+6)%7):-displayDay(state.anchor).getUTCDay());
- for(let offset=0;offset<7;offset++){
-  const key=shiftDay(weekStart,offset),dt=displayDay(key);
-  const btn=document.createElement('button');btn.type='button';btn.className='ps-v691-day'+(state.day===key?' selected':'')+(key===todayKey?' today':'');
-  const weekday=new Intl.DateTimeFormat('fr-FR',{weekday:'short',timeZone:'UTC'}).format(dt).replace('.','');
-  const month=new Intl.DateTimeFormat('fr-FR',{month:'short',timeZone:'UTC'}).format(dt).replace('.','').toUpperCase();
-  btn.innerHTML='<span>'+esc(weekday)+'</span><strong>'+dt.getUTCDate()+'</strong><small>'+esc(month)+'</small>';
-
-  btn.setAttribute('aria-pressed',String(state.day===key));
-  btn.onclick=()=>{if(pc)return new177(key);state.day=state.day===key?null:key;if(matchMedia("(min-width:960px)").matches)state.anchor=key;list()};days.append(btn);
- }
- rail.append(days);
- const nextBtn=document.createElement('button');nextBtn.type='button';nextBtn.className='ps-v691-arrow';nextBtn.textContent='›';nextBtn.setAttribute('aria-label','Jours suivants');nextBtn.onclick=()=>{state.anchor=shiftDay(state.anchor,7);list()};rail.append(nextBtn);
- calendar.append(rail);
- const tabs=document.createElement('div');tabs.className='ps-v691-tabs';
- for(const [mode,label] of [['future','À venir'],['all','Tous'],['completed','Terminés'],['cancelled','Annulés'],...(rights.length?[['trash','Supprimés']]:[])]){
-const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.className=state.mode===mode?'active':'';
-  btn.setAttribute('aria-pressed',String(state.mode===mode));btn.onclick=()=>{state.mode=mode;state.day=null;state.anchor=todayKey;list()};tabs.append(btn);
- }
-calendar.append(tabs);
-const search=document.createElement('input');search.type='search';search.placeholder='Rechercher un client';search.setAttribute('aria-label',search.placeholder);search.className='search177';search.value=state.query||'';if(pc)tabs.append(search);
- if(state.day){const reset=document.createElement('button');reset.type='button';reset.className='ps-v691-reset';reset.textContent='Afficher tous les jours ×';reset.onclick=()=>{state.day=null;list()};calendar.append(reset)}
- root.append(calendar);
- const results=document.createElement('div');results.className='ps-v691-results';root.append(results);
- const visible=rows.filter(r=>{const d=new Date(r.debut);return (trash||state.mode==='all'||(state.mode==='cancelled'?['annule','annulé','cancelled','canceled'].includes(String(r.statut||'').toLowerCase()):state.mode==='future'?d>=now&&r.statut==='confirme':r.statut==='termine'))&&(!state.day||dateKey(d)===state.day)}).sort((a,b)=>state.mode==='future'?new Date(a.debut)-new Date(b.debut):new Date(b.debut)-new Date(a.debut));
- if(!visible.length){const empty=document.createElement('p');empty.className='ps-v691-empty';empty.textContent=trash?'Aucun rendez-vous supprimé.':state.day?'Aucun rendez-vous pour ce jour.':state.mode==='future'?'Aucun rendez-vous à venir.':state.mode==='completed'?'Aucun rendez-vous terminé.':state.mode==='cancelled'?'Aucun rendez-vous annulé.':'Aucun rendez-vous.';results.append(empty);return;}
- const clients=await api(merchantToken,'clients?select=id,prenom,nom&limit=1000');
- const actors=new Map();
- if(trash){
- const ids=[...new Set(visible.map(r=>r.supprime_par).filter(Boolean))];
- for(let i=0;i<ids.length;i+=60){
- if(t!==merchantToken||seq!==load177)return;
- try{const users=await api(t,'commercants?select=auth_user_id,prenom&auth_user_id=in.('+ids.slice(i,i+60).join(',')+')');users.forEach(u=>actors.set(u.auth_user_id,u.prenom))}catch{break}
- }}
- const names=new Map(clients.map(c=>[c.id,[c.prenom,c.nom].filter(Boolean).join(' ')]));
- 
-if(seq!==load177||t!==merchantToken)return;
-const groups=new Map();
-visible.forEach(r=>{
-  const d=new Date(r.debut);
-  const weekday=new Intl.DateTimeFormat('fr-FR',{weekday:'long',timeZone:'Europe/Paris'}).format(d);
-  const day=new Intl.DateTimeFormat('fr-FR',{day:'numeric',timeZone:'Europe/Paris'}).format(d);
-  const month=new Intl.DateTimeFormat('fr-FR',{month:'short',timeZone:'Europe/Paris'}).format(d).replace('.','').toUpperCase();
-  const hour=new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}).format(d);
-  const garage=garageList.find(g=>g.id===r.garage_id);
-  const el=document.createElement('div');el.className='ps-rdv-list-item ps-v684-appointment';
-  el.innerHTML='<div class="ps-v684-date"><span>'+esc(weekday)+'</span><strong>'+esc(day)+'</strong><small class="ps-v698-month">'+esc(month)+'</small></div><div class="ps-v684-detail"><strong>'+esc(names.get(r.client_id)||'Client')+'</strong><small>'+esc(hour)+' · '+esc(r.prestation||'Rendez-vous')+' · <span class="ps-v698-garage"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V9l9-6 9 6v12"/><path d="M6 21V11h12v10M8 21v-7h8v7M6 11h12"/></svg><span>'+esc(garage?.ville||garage?.nom||'Garage')+'</span></span></small></div><div class="ps-v684-actions"><button type="button" class="ps-v684-edit">✎ Modifier</button><button type="button" class="ps-v684-confirm">✓ Confirmer</button></div>';
-  if(matchMedia('(min-width:960px)').matches){
-   const detail=el.querySelector('.ps-v684-detail'), line=detail.querySelector('small');
-   const time=document.createElement('span');time.className='ps108-time';time.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><span>'+esc(hour)+'</span>';detail.before(time);
-   if(line.firstChild?.nodeType===3)line.firstChild.textContent=line.firstChild.textContent.replace(hour+' · ','');
-   const status=document.createElement('span');status.className='ps108-status '+(r.statut==='termine'?'done':r.statut==='annule'?'cancelled':'confirmed');status.textContent=r.statut==='termine'?'✓ Terminé':r.statut==='annule'?'× Annulé':'✓ Confirmé';const stack=document.createElement('div');stack.className='ps109-status-stack';stack.append(status);const garageBadge=line.querySelector('.ps-v698-garage');if(garageBadge)stack.append(garageBadge);if(line.firstChild?.nodeType===3)line.firstChild.textContent=line.firstChild.textContent.replace(/\s*·\s*$/,'');detail.after(stack);
-  }
-  el.querySelector('.ps-v684-edit').onclick=()=>{
-   const form=$('psRdvForm');if(!form)return;
-   show177(true);
-   form.removeAttribute('hidden');
-   const parisDate=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Europe/Paris'}).format(d);
-   $('psRdvDate').value=parisDate;$('psRdvTime').value=hour;$('psRdvDuration').value=String(Math.max(15,Math.round((new Date(r.fin)-d)/60000)||60));
-   $('psRdvGarage').value=r.garage_id;$('psRdvGarage').disabled=r.statut!=='confirme';$('psRdvService').value=r.prestation||'';$('psRdvNote').value=r.note_interne||'';
-   $('psRdvSearch').value=names.get(r.client_id)||'';
-   selected=r.client_id;
-   const selectedEl=$('psRdvSelected');if(selectedEl){selectedEl.hidden=false;selectedEl.textContent=names.get(r.client_id)||'Client sélectionné'}
-   const saveButton=$('psRdvSave');saveButton.textContent='Enregistrer les modifications';
-   saveButton.onclick=async()=>{
-    const message=$('psRdvMessage');const date=$('psRdvDate').value,time=$('psRdvTime').value;
-    if(!date||!time){message.textContent='Renseignez la date et l’heure.';return}
-    const start=paris177(date,time);const duration=Number($('psRdvDuration').value)||60;
-    if(!Number.isFinite(start.getTime())){message.textContent='Date invalide.';return}
-    try{
-     saveButton.disabled=true;
-     const garage=$('psRdvGarage').value;if(!garage)throw Error('Sélectionnez un garage.');
-     await api(merchantToken,r.statut==='confirme'?'rpc/ps_modifier_rendez_vous_complet':'rpc/ps_modifier_rendez_vous',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_rdv_id:r.id,...(r.statut==='confirme'?{p_garage_id:garage}:{}),p_debut:start.toISOString(),p_fin:new Date(start.getTime()+duration*60000).toISOString(),p_prestation:$('psRdvService').value.trim(),p_note_interne:$('psRdvNote').value})});
-     message.textContent='Rendez-vous modifié.';saveButton.textContent='Enregistrer le rendez-vous';saveButton.onclick=save;$('psRdvGarage').disabled=false;$('ps108Cancel').click();await list();
-    }catch(err){message.textContent='Modification impossible : '+err.message}finally{saveButton.disabled=false}
-   };
-   if(!pc)form.scrollIntoView({block:'start'});
-  };
-  const actionArea=el.querySelector('.ps-v684-actions');
-  const menu=document.createElement('div');menu.className='ps-v692-menu';
-  const trigger=document.createElement('button');trigger.type='button';trigger.className='ps-v692-menu-trigger';trigger.textContent='⋮';trigger.setAttribute('aria-label','Actions du rendez-vous');
-  const content=document.createElement('div');content.className='ps-v692-menu-content';content.hidden=true;
-  trigger.onclick=()=>{content.hidden=!content.hidden};menu.append(trigger,content);el.append(menu);
-  if(state.mode==='past'){const edit=actionArea?.querySelector('.ps-v684-edit');if(edit)content.append(edit);actionArea?.remove();results.append(el);return;}
-  const originalEdit=actionArea?.querySelector('.ps-v684-edit');if(originalEdit){originalEdit.textContent='✎ Modifier';content.append(originalEdit)}
-  const originalConfirm=actionArea?.querySelector('.ps-v684-confirm');if(originalConfirm){originalConfirm.textContent='✓ Confirmer';content.append(originalConfirm)}
-  const cancel=document.createElement('button');cancel.type='button';cancel.className='danger';cancel.textContent='✕ Annuler';cancel.onclick=async()=>{if(!window.confirm('Annuler ce rendez-vous ?'))return;try{await api(merchantToken,'rpc/ps_modifier_rendez_vous',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_rdv_id:r.id,p_statut:'annule'})});await list()}catch(err){alert('Annulation impossible : '+err.message)}};content.append(cancel);
-  
-  const finish=document.createElement('button');finish.type='button';finish.textContent='✓ Terminer';
-  if(r.statut==='termine'){finish.textContent='✓ Terminé';finish.disabled=true;}
-  else finish.onclick=async()=>{try{finish.disabled=true;await api(merchantToken,'rpc/ps_modifier_rendez_vous',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_rdv_id:r.id,p_statut:'termine'})});await list()}catch(err){finish.disabled=false;alert('Clôture impossible : '+err.message)}};
-  content.append(finish);
-  const confirm=el.querySelector('.ps-v684-confirm');
-  if(r.statut==='confirme'){confirm.textContent='✓ Confirmé';confirm.disabled=true}
-  else confirm.onclick=async()=>{try{confirm.disabled=true;await api(merchantToken,'rpc/ps_modifier_rendez_vous',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_rdv_id:r.id,p_statut:'confirme'})});await list()}catch(err){confirm.disabled=false;alert('Confirmation impossible : '+err.message)}};
-  if(pc){
-  actionArea?.remove();
-  if(trash)content.replaceChildren();
-  if(rights.includes(r.garage_id)){
-   const del=document.createElement('button');del.type='button';del.textContent=trash?'Restaurer':'Supprimer';del.className=trash?'restore177':'danger';
-   del.onclick=async()=>{
-    if(!window.confirm((trash?'Restaurer':'Supprimer')+' ce rendez-vous ?'+(r.statut==='confirme'&&d>now?' Le client sera averti.':'')))return;
-    del.disabled=true;
-    try{await api(t,'rpc/ps_corbeille_rendez_vous',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_rdv_id:r.id,p_supprimer:!trash})});if(t===merchantToken)await list()}
-    catch(e){alert(e.message)}finally{del.disabled=false}
-   };
-   if(trash)menu.replaceChildren(del);else content.append(del);
-  }
-  const key=dateKey(d);
-  if(!groups.has(key)){
-   const head=document.createElement('div');head.className='date177';
-   const label=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:tz});
-   head.textContent=label[0].toUpperCase()+label.slice(1);const count=document.createElement('small');head.append(count);results.append(head);groups.set(key,{head,count,items:[]})
-  }
-  const name=names.get(r.client_id)||'Client',detail=el.querySelector('.ps-v684-detail');
-  const avatar=el.querySelector('.ps-v684-date');avatar.className='avatar177';avatar.textContent=name.split(/ +/).filter(Boolean).map(s=>s[0]).slice(0,2).join('').toUpperCase();
-  detail.before(avatar);
-  const stack=el.querySelector('.ps109-status-stack');stack.before(stack.querySelector('.ps-v698-garage'));
-  if(trash){const info=document.createElement('small');info.textContent='Supprimé le '+new Date(r.supprime_le).toLocaleString('fr-FR',{timeZone:tz});if(actors.get(r.supprime_par))info.textContent+=' par '+actors.get(r.supprime_par);detail.append(info)}
-  el.classList.add('item177');groups.get(key).items.push({el,name});
-  if(trash)menu.classList.add('trash177');content.addEventListener('click',()=>content.hidden=true);
-  }
-  results.append(el);
- });
-if(pc){
- const empty=document.createElement('p');empty.textContent='Aucun client trouvé.';results.append(empty);
- const clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
- search.oninput=()=>{state.query=search.value;let total=0;
- for(const {head,count,items} of groups.values()){let n=0;for(const {el,name} of items){el.hidden=!clean(name).includes(clean(search.value.trim()));if(!el.hidden)n++}head.hidden=!n;count.textContent=n+' rendez-vous';total+=n}
- empty.hidden=!!total};search.oninput()
-}
+ return mobile201.load();
 }
 function ics(r,g){
   // Export iCalendar à partir des données du rendez-vous, sans valeur fictive.
@@ -19709,7 +19854,7 @@ async function renderClient(){
     console.warn('RDV client',e);
   }
 }
-window.addEventListener('ps-auth-session',e=>{load177++;roles177=null;window.psRdvCalendarState=null;if($('ps108Cancel'))$('ps108Cancel').click();merchantToken=e.detail?.merchant?e.detail.token:null;clientToken=!e.detail?.merchant?e.detail?.token:null;mount();if(clientToken){setTimeout(renderClient,120);setTimeout(renderClient,950);setTimeout(renderClient,2400);}if(merchantToken&&$('mc-appointments')?.classList.contains('active'))open()});
+window.addEventListener('ps-auth-session',e=>{mobile201.reset();load177++;roles177=null;window.psRdvCalendarState=null;if($('ps108Cancel'))$('ps108Cancel').click();merchantToken=e.detail?.merchant?e.detail.token:null;clientToken=!e.detail?.merchant?e.detail?.token:null;mount();if(clientToken){setTimeout(renderClient,120);setTimeout(renderClient,950);setTimeout(renderClient,2400);}if(merchantToken&&$('mc-appointments')?.classList.contains('active'))open()});
 window.addEventListener('ps-card-flipped',()=>{renderClient()});window.addEventListener('focus',()=>{if(clientToken)renderClient();if(merchantToken&&$('mc-appointments')?.classList.contains('active'))list().catch(showError)});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{mount();renderClient()});else {mount();renderClient()}
 new MutationObserver(()=>{if($('psPcHome')&&!$('psPcHome').querySelector('.ps-rdv-home-card'))mount()}).observe(document.documentElement,{childList:true,subtree:true});
@@ -19969,6 +20114,7 @@ function mount(){
   });
   root.appendChild(b);
  }
+ if(document.getElementById('psMobilePlanner201'))return;
  const list=document.getElementById('psRdvList');
  const panel=list?.closest('.ps-rdv-panel');
  if(panel&&!panel.querySelector('.ps-v675-datebar')){
@@ -20048,7 +20194,7 @@ const daynames=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
 const fmt=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 let offset=0, chosen=fmt(new Date());
 function renderCal(){const bar=$('ps676Cal');if(!bar)return;const today=new Date();today.setHours(12,0,0,0);const head=$('ps676CalTitle');if(head)head.textContent=offset===0?'Cette semaine':new Date(today.getTime()+offset*7*86400000).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});bar.replaceChildren();for(let i=0;i<7;i++){const d=new Date(today);d.setDate(d.getDate()+offset*7+i);const key=fmt(d),b=document.createElement('button');b.type='button';b.className='ps676-day';b.setAttribute('aria-pressed',String(chosen===key));b.innerHTML='<span>'+daynames[d.getDay()]+'</span><strong>'+d.getDate()+'</strong>';b.onclick=()=>{chosen=key;const input=$('psV675RdvDate');if(input){input.value=key;input.dispatchEvent(new Event('change',{bubbles:true}))}renderCal()};bar.appendChild(b)}}
-function mount(){if(!media.matches)return;const form=$('psRdvForm'),list=$('psRdvList');if(!form||!list)return;
+function mount(){if(!media.matches||$('psMobilePlanner201'))return;const form=$('psRdvForm'),list=$('psRdvList');if(!form||!list)return;
 for(const [id,path] of Object.entries(paths)){const field=$(id)?.closest('.ps-rdv-field');if(field&&!field.querySelector('.ps676-field-icon')){const ic=document.createElement('span');ic.className='ps676-field-icon';ic.setAttribute('aria-hidden','true');ic.innerHTML='<svg viewBox="0 0 24 24">'+path+'</svg>';field.appendChild(ic)}}
 const note=$('psRdvNote')?.closest('.ps-rdv-field');if(note&&!note.classList.contains('ps676-note-field')){note.classList.add('ps676-note-field');note.hidden=true;const toggle=document.createElement('button');toggle.type='button';toggle.className='ps676-note-toggle';toggle.textContent='+ Ajouter une note interne (facultatif)';toggle.onclick=()=>{note.hidden=!note.hidden;toggle.textContent=note.hidden?'+ Ajouter une note interne (facultatif)':'− Masquer la note interne'};note.before(toggle)}
 const panel=list.closest('.ps-rdv-panel');if(panel&&!$('ps676Cal')){const header=document.createElement('div');header.className='ps676-cal-head';header.innerHTML='<button type="button" id="ps676Prev" aria-label="Semaine précédente">‹</button><span id="ps676CalTitle">Cette semaine</span><button type="button" id="ps676Next" aria-label="Semaine suivante">›</button>';const strip=document.createElement('div');strip.id='ps676Cal';strip.className='ps676-calendar';const h=panel.querySelector('h3');h?.after(header,strip);$('ps676Prev').onclick=()=>{offset--;renderCal()};$('ps676Next').onclick=()=>{offset++;renderCal()};renderCal();const input=$('psV675RdvDate');if(input){input.value=chosen;input.dispatchEvent(new Event('change',{bubbles:true}))}}
@@ -20173,7 +20319,7 @@ function renderNotifications(){
 
 const priorNotifications=window.notifications;window.notifications=function(){const result=typeof priorNotifications==='function'?priorNotifications.apply(this,arguments):undefined;if(clientId)setTimeout(()=>{renderNotifications();sync177()},0);return result};
 async function getClient(){const e=++epoch;if(!clientToken)return;try{const rows=await apiread(clientToken,'clients?select=id&limit=1');if(e!==epoch)return;clientId=rows[0]?.id||null;sync177()}catch(err){console.warn('Notifications client',err)}}
-function historyMount(){if(!matchMedia('(max-width:959px)').matches)return null;const view=$('mc-appointments');if(!view)return null;let root=$('psV679History');if(!root){root=document.createElement('section');root.id='psV679History';root.innerHTML='<h3>Historique des rendez-vous</h3><div id="psV679HistoryRows">Chargement…</div><button type="button" id="psV679HistoryRefresh">Actualiser l’historique</button>';view.querySelector('.ps-rdv-wrap')?.append(root);root.querySelector('button').onclick=historyLoad}return root}
+function historyMount(){if(!matchMedia('(max-width:959px)').matches||$('psMobilePlanner201'))return null;const view=$('mc-appointments');if(!view)return null;let root=$('psV679History');if(!root){root=document.createElement('section');root.id='psV679History';root.innerHTML='<h3>Historique des rendez-vous</h3><div id="psV679HistoryRows">Chargement…</div><button type="button" id="psV679HistoryRefresh">Actualiser l’historique</button>';view.querySelector('.ps-rdv-wrap')?.append(root);root.querySelector('button').onclick=historyLoad}return root}
 async function historyLoad(){if(!merchantToken||!matchMedia('(max-width:959px)').matches)return;const root=historyMount();if(!root)return;const output=$('psV679HistoryRows');const e=merchantEpoch;output.textContent='Chargement…';try{const garages=await apiread(merchantToken,'garages?select=id,nom,ville');if(e!==merchantEpoch)return;const city=$('mcGarage')?.value||'';const selected=garages.find(g=>String(g.ville||g.nom||'').toLowerCase().includes(city.toLowerCase())&&city);if(!selected){output.textContent='Sélectionnez un garage pour consulter son historique.';return}const rows=await apiread(merchantToken,'rendez_vous_fidelite?select=id,client_id,garage_id,debut,prestation,statut&supprime_le=is.null&garage_id=eq.'+encodeURIComponent(selected.id)+'&debut=lt.'+encodeURIComponent(new Date().toISOString())+'&order=debut.desc&limit=50');if(e!==merchantEpoch)return;output.replaceChildren();if(!rows.length){output.textContent='Aucun rendez-vous passé pour ce garage.';return}const ids=[...new Set(rows.map(x=>x.client_id).filter(Boolean))];let names=new Map();if(ids.length){try{const cs=await apiread(merchantToken,'clients?select=id,prenom,nom&id=in.('+ids.map(encodeURIComponent).join(',')+')');names=new Map(cs.map(c=>[c.id,[c.prenom,c.nom].filter(Boolean).join(' ')]))}catch{}}
 for(const r of rows){const el=document.createElement('div');el.className='ps-v679-entry';const dt=document.createElement('div');dt.className='ps-v679-time';dt.textContent=new Date(r.debut).toLocaleString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'});const detail=document.createElement('div');detail.className='ps-v679-detail';const name=document.createElement('strong');name.textContent=names.get(r.client_id)||'Client';const sm=document.createElement('small');sm.textContent=[r.prestation,selected.nom||'Point S '+selected.ville,r.statut].filter(Boolean).join(' · ');detail.append(name,sm);el.append(dt,detail);output.append(el)}}catch(err){if(e===merchantEpoch)output.textContent='Historique indisponible : '+err.message}}
 window.addEventListener('ps-auth-session',e=>{const detail=e.detail||{};clientToken=(detail.merchant?null:(detail.token||null));merchantToken=(detail.merchant?(detail.token||null):null);remote=[];serial++;seen.clear();pending=false;$('rnfNotifItems')?.replaceChildren();if($('rnfNotifications'))$('rnfNotifications').hidden=true;clientId=null;epoch++;merchantEpoch++;clearInterval(historyTimer);if(clientToken)getClient();if(merchantToken){setTimeout(historyLoad,700);historyTimer=setInterval(()=>{if(!document.hidden&&$('mc-appointments')?.classList.contains('active'))historyLoad()},30000)}});
@@ -21637,4 +21783,123 @@ html body #merchantMode.on .mc-wrap:has(#mc-appointments.active #pit179){max-wid
 #pit179 button.event.marked186 b{padding-right:29px}
 #pit179 .badges button.chosen{box-shadow:0 0 0 2px var(--ink)}
 #pit179 dialog .actions:has(+.switch){padding-bottom:12px;border-bottom:1px solid #e1e7ef}
-</style></body></html>
+</style><style id="ps-v6201-mobile-planning">
+/* V6.201 : maquette mobile validée, fond Point S #F6FAFE. */
+#psMobilePlanner201{display:none}
+@media(max-width:959px){
+ html body #merchantMode.on:has(#mc-appointments.active.ps201-ready){
+  background:#f6fafe!important;padding:0!important;
+ }
+ html body #merchantMode.on:has(#mc-appointments.active.ps201-ready) .mc-wrap{
+  width:100%!important;max-width:none!important;margin:0!important;padding:0!important;
+ }
+ html body #merchantMode.on:has(#mc-appointments.active.ps201-ready) .mc-wrap>.mc-client-header,
+ html body #merchantMode.on:has(#mc-appointments.active.ps201-ready) .mc-wrap>nav.mc-swipe-menu,
+ html body #merchantMode.on #mc-appointments.ps201-ready>.ps-rdv-wrap{display:none!important}
+ html body #merchantMode.on #mc-appointments.active.ps201-ready{display:block!important;background:#f6fafe!important;padding:0!important;margin:0!important;min-width:0!important}
+ html body #merchantMode.on #mc-appointments.active.ps201-ready #psMobilePlanner201{
+  --p201-bg:#f6fafe;--p201-blue:#163b76;--p201-navy:#122f65;--p201-muted:#60718c;--p201-pale:#edf4fc;--p201-border:#d4e2f5;--p201-green:#4caf50;
+  display:flex!important;flex-direction:column;gap:14px;min-height:100vh;min-height:100dvh;
+  width:100%;max-width:560px;margin:0 auto;padding:max(16px,calc(env(safe-area-inset-top,0px) + 7px)) 15px max(16px,calc(env(safe-area-inset-bottom,0px) + 10px));box-sizing:border-box;
+  background:var(--p201-bg);color:var(--p201-blue);font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,-apple-system,sans-serif!important;
+  text-align:left;overflow:visible;
+ }
+ #psMobilePlanner201 *,#psMobilePlanner201 *:before,#psMobilePlanner201 *:after{box-sizing:border-box}
+ #psMobilePlanner201 [hidden]{display:none!important}
+ #psMobilePlanner201 button,#psMobilePlanner201 input,#psMobilePlanner201 select,#psMobilePlanner201 textarea{font:inherit;letter-spacing:normal;color:inherit;max-width:100%;min-width:0}
+ #psMobilePlanner201 button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+ #psMobilePlanner201 button:focus-visible,#psMobilePlanner201 input:focus-visible,#psMobilePlanner201 select:focus-visible,#psMobilePlanner201 textarea:focus-visible{outline:2px solid #347ec8;outline-offset:2px}
+ #psMobilePlanner201 button:disabled{opacity:.55;cursor:default}
+ #psMobilePlanner201 h1,#psMobilePlanner201 h2,#psMobilePlanner201 p{margin:0;line-height:1.2}
+ #psMobilePlanner201 h1,#psMobilePlanner201 h2,#psMobilePlanner201 strong{font-family:inherit;color:var(--p201-navy);letter-spacing:-.3px;font-weight:850}
+ #psMobilePlanner201 .p201-svg{display:block;width:21px;height:21px;flex-shrink:0;stroke:currentColor;fill:none}
+ #psMobilePlanner201 .p201-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:7px;min-height:55px;text-align:center;padding:0 2px}
+ #psMobilePlanner201 .p201-header h1{font-size:clamp(20px,5.6vw,27px);line-height:1.08;overflow-wrap:anywhere}
+ #psMobilePlanner201 .p201-header p{margin-top:4px;font-weight:750;color:#61718c;font-size:16px}
+ #psMobilePlanner201 .p201-back{width:44px;height:44px;border-radius:50%;border:1px solid #e0eaf8;background:#fff;display:grid;place-items:center;padding:0;color:var(--p201-navy)}
+ #psMobilePlanner201 .p201-back .p201-svg{width:23px;height:23px}
+ #psMobilePlanner201 .p201-garage-wrap,#psMobilePlanner201 .p201-control{position:relative;min-width:0}
+ #psMobilePlanner201 .p201-garage-wrap>.p201-svg,#psMobilePlanner201 .p201-select>.p201-svg{position:absolute;right:13px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--p201-navy)}
+ #psMobilePlanner201 .p201-garage{display:block;width:100%;height:46px;appearance:none;-webkit-appearance:none;background:#fff;border:1px solid #e0e9f8;border-radius:15px;padding:8px 40px 8px 15px;font-size:17px;font-weight:800;box-shadow:none}
+ #psMobilePlanner201 .p201-calendar{background:#fff;border:1px solid #e0eaf9;border-radius:22px;padding:13px 12px 14px;display:grid;gap:7px}
+ #psMobilePlanner201 .p201-month{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;gap:4px;text-align:center;margin-bottom:1px}
+ #psMobilePlanner201 .p201-month h2{font-size:21px;text-transform:none;line-height:1.2}
+ #psMobilePlanner201 .p201-month button{width:40px;height:40px;padding:0;display:grid;place-items:center;border:0;background:transparent;color:var(--p201-navy);border-radius:12px}
+ #psMobilePlanner201 .p201-weekdays,#psMobilePlanner201 .p201-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+ #psMobilePlanner201 .p201-weekdays span{font-size:12px;font-weight:750;line-height:22px;color:#63718c}
+ #psMobilePlanner201 .p201-day{position:relative;display:grid;place-items:center;border:1px solid transparent;border-radius:11px;min-height:37px;width:100%;padding:5px 0 7px;background:#edf4fb;color:var(--p201-navy);font-weight:800;font-size:15px;line-height:1.1}
+ #psMobilePlanner201 .p201-day.today:not(.selected){border-color:#4caf50}
+ #psMobilePlanner201 .p201-day.selected{background:#46ac39;color:#fff;border-color:#46ac39}
+ #psMobilePlanner201 .p201-day i{position:absolute;width:6px;height:6px;bottom:2px;left:calc(50% - 3px);border-radius:50%;background:#4caf50}
+ #psMobilePlanner201 .p201-day.selected i{background:white}
+ #psMobilePlanner201 .p201-agenda{min-width:0;flex:1}
+ #psMobilePlanner201 .p201-dayhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:1px 3px 4px}
+ #psMobilePlanner201 .p201-dayhead h2{font-size:21px;line-height:1.16;min-width:0}
+ #psMobilePlanner201 .p201-dayhead>span{font-size:13px;color:var(--p201-muted);font-weight:700;flex-shrink:0}
+ #psMobilePlanner201 .p201-daytools{text-align:right}
+ #psMobilePlanner201 #p201Today{padding:5px 3px 7px;font-size:12px;font-weight:750;border:0;background:transparent;color:var(--p201-blue)}
+ #psMobilePlanner201 .p201-timeline{display:grid;gap:9px;position:relative;margin:4px 1px 0}
+ #psMobilePlanner201 .p201-row{position:relative;display:grid;grid-template-columns:56px 18px minmax(0,1fr);align-items:center;gap:5px}
+ #psMobilePlanner201 .p201-row:not(:last-child)::after{content:"";position:absolute;left:69px;top:50%;width:2px;height:calc(100% + 9px);background:#8fc4ff;z-index:0}
+ #psMobilePlanner201 .p201-time{display:flex;align-items:center;justify-content:center;min-height:28px;border:1px solid #dfeafa;background:#edf4fc;border-radius:14px;font-size:14px;font-weight:850;color:var(--p201-navy);white-space:nowrap;z-index:1}
+ #psMobilePlanner201 .p201-marker{display:block;width:13px;height:13px;border:2px solid #459bff;border-radius:50%;background:#fff;justify-self:center;z-index:1}
+ #psMobilePlanner201 .p201-card{min-height:66px;display:block;text-align:left!important;padding:10px 12px;border:1px solid #c9dcf5;border-radius:15px;background:#fff;box-shadow:0 2px 6px #163b7606;width:100%;z-index:1}
+ #psMobilePlanner201 .p201-service{display:flex;gap:7px;align-items:flex-start}
+ #psMobilePlanner201 .p201-service strong{font-size:16px;line-height:1.18;overflow-wrap:anywhere}
+ #psMobilePlanner201 .p201-service i{width:8px;height:8px;border-radius:50%;background:#8da3b7;margin-top:5px;flex-shrink:0}
+ #psMobilePlanner201 .p201-service i.confirmed{background:#4caf50}
+ #psMobilePlanner201 .p201-service i.cancelled{background:#dd6666}
+ #psMobilePlanner201 .p201-service i.done{background:#8094ac}
+ #psMobilePlanner201 .p201-card small{display:block;margin:4px 0 0 15px;font-size:12px;font-weight:650;color:var(--p201-muted);line-height:1.35;overflow-wrap:anywhere}
+ #psMobilePlanner201 .p201-status{display:block;font-size:11px;color:var(--p201-muted);margin:3px 0 0 15px}
+ #psMobilePlanner201 .p201-empty{padding:20px 14px;margin:8px 0 0;text-align:center;color:var(--p201-muted);font-size:14px;background:#fff;border:1px solid #dce8f8;border-radius:15px;line-height:1.45}
+ #psMobilePlanner201 .p201-bottom{position:sticky;bottom:0;background:var(--p201-bg);padding:4px 0 max(4px,env(safe-area-inset-bottom,0px));z-index:4;margin-top:auto}
+ #psMobilePlanner201 .p201-primary{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:52px;padding:12px 15px;border:0;border-radius:17px;background:#123d85;color:#fff;font-weight:850;font-size:16px;line-height:1.2;text-align:center}
+ #psMobilePlanner201 .p201-primary .p201-svg{width:24px;height:24px}
+ #psMobilePlanner201 .p201-secondary{display:block;min-height:42px;width:100%;border:1px solid #d3e2f7;border-radius:13px;background:#eef5fe;font-size:14px;font-weight:750;padding:9px;color:var(--p201-blue)}
+ #psMobilePlanner201 .p201-danger{color:#a73535}
+ #psMobilePlanner201 .p201-form{display:flex;flex-direction:column;flex:1;gap:10px;min-width:0}
+ #psMobilePlanner201 .p201-form-card{background:#fff;border:1px solid #e0eaf8;border-radius:23px;padding:17px 15px;min-width:0}
+ #psMobilePlanner201 .p201-form label{display:block;color:var(--p201-navy);font-size:15px;font-weight:850;margin:12px 0 6px;line-height:1.18}
+ #psMobilePlanner201 .p201-form label:first-child{margin-top:0}
+ #psMobilePlanner201 .p201-form label small{font-size:12px;color:#697891;font-weight:650}
+ #psMobilePlanner201 .p201-form input,#psMobilePlanner201 .p201-form select,#psMobilePlanner201 .p201-form textarea{display:block;width:100%;border:1px solid #c8dafa;border-radius:11px;padding:10px 12px;background:#edf4fd;color:var(--p201-blue);font-size:16px;font-weight:650;line-height:1.22;box-shadow:none;min-height:43px;max-width:100%}
+ #psMobilePlanner201 .p201-form textarea{resize:vertical;min-height:75px}
+ #psMobilePlanner201 .p201-form input::placeholder,#psMobilePlanner201 .p201-form textarea::placeholder{color:#687993;opacity:1;font-weight:600}
+ #psMobilePlanner201 .p201-form select{appearance:none;-webkit-appearance:none;padding-right:37px}
+ #psMobilePlanner201 .p201-icon-field>.p201-svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--p201-navy)}
+ #psMobilePlanner201 .p201-icon-field input{padding-left:41px}
+ #psMobilePlanner201 input[type=date],#psMobilePlanner201 input[type=time]{appearance:none;-webkit-appearance:none;min-inline-size:0;text-align:left}
+ #psMobilePlanner201 input[type=date]::-webkit-date-and-time-value,#psMobilePlanner201 input[type=time]::-webkit-date-and-time-value{text-align:left}
+ #psMobilePlanner201 .p201-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+ #psMobilePlanner201 .p201-pair>div{min-width:0}
+ #psMobilePlanner201 .p201-pair label:first-child{margin-top:12px}
+ #psMobilePlanner201 .p201-matches{display:grid;gap:4px;font-size:13px;color:var(--p201-muted)}
+ #psMobilePlanner201 .p201-matches:not(:empty){padding:6px 0}
+ #psMobilePlanner201 .p201-matches button{display:block;width:100%;background:#f4f8ff;border:1px solid #d9e7fa;padding:10px;text-align:left;border-radius:10px;font-size:14px;color:var(--p201-blue);font-weight:700;min-height:44px}
+ #psMobilePlanner201 .p201-selected{color:#238743;background:#ecf8ee;border-radius:10px;padding:8px 10px;margin-top:5px;font-weight:750;font-size:12px}
+ #psMobilePlanner201 .p201-platehint{font-size:11px;color:var(--p201-muted);margin:5px 0 0;line-height:1.3}
+ #psMobilePlanner201 .p201-note-toggle{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:800;padding:11px 0 0;background:none;border:0;color:var(--p201-navy);min-height:42px;text-align:left;margin-top:8px}
+ #psMobilePlanner201 .p201-note-toggle>.p201-svg{width:25px;height:25px;background:#f3f7fd;border:1px solid #d7e5f8;border-radius:50%;padding:3px}
+ #psMobilePlanner201 .p201-save{background:#43a047;color:#fff}
+ #psMobilePlanner201 .p201-message{font-size:13px;line-height:1.4;color:var(--p201-blue);font-weight:650;white-space:pre-wrap;overflow-wrap:anywhere}
+ #psMobilePlanner201 .p201-message:empty{display:none}
+ #psMobilePlanner201 .p201-error{color:#9e3941;line-height:1.4;font-size:13px}
+ #psMobilePlanner201 .p201-detail h2{font-size:23px}
+ #psMobilePlanner201 .p201-detail p{font-size:15px;line-height:1.45;margin:8px 0;color:var(--p201-muted);overflow-wrap:anywhere}
+ #psMobilePlanner201 .p201-internal{margin:16px 0;padding:12px;border-radius:12px;background:var(--p201-pale)}
+ #psMobilePlanner201 .p201-internal p{white-space:pre-wrap}
+ #psMobilePlanner201 .p201-actions{display:grid;gap:8px;margin-top:20px}
+ @media(max-width:360px){
+  html body #merchantMode.on #mc-appointments.active.ps201-ready #psMobilePlanner201{padding-left:10px;padding-right:10px;gap:10px}
+  #psMobilePlanner201 .p201-calendar{padding:9px 8px 11px}
+  #psMobilePlanner201 .p201-day{min-height:34px;font-size:14px}
+  #psMobilePlanner201 .p201-dayhead h2{font-size:18px}
+  #psMobilePlanner201 .p201-form-card{padding:14px 12px}
+  #psMobilePlanner201 .p201-card{padding:9px}
+  #psMobilePlanner201 .p201-row{grid-template-columns:52px 16px minmax(0,1fr)}
+  #psMobilePlanner201 .p201-row:not(:last-child)::after{left:64px}
+ }
+}
+</style>
+</body></html>
