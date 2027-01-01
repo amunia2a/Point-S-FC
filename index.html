@@ -4205,15 +4205,17 @@ function merchantFilterClients(){const q=(document.getElementById('mclSearch')?.
 #merchantMode .mc-scan-quick:active{transform:scale(.985)}
 </style>
 <div aria-hidden="true" class="mso" id="merchantScanOverlay">
-<video autoplay="" class="mso-video" id="merchantScanVideo" muted="" playsinline=""></video>
-<div class="mso-fallback"></div>
 <div class="mso-shade"></div>
 <button aria-label="Fermer" class="mso-close" onclick="closeMerchantScanner()" type="button">×</button>
 <div class="mso-tools"><button id="msoManualOpen" type="button">Saisir le code</button><button id="msoRetryCamera" type="button" hidden>Relancer la caméra</button></div>
 <div class="mso-manual-panel" id="msoManualPanel" hidden><section role="dialog" aria-modal="true" aria-labelledby="msoManualTitle"><h2 id="msoManualTitle">Code client</h2><p>Saisissez les six chiffres inscrits sur la carte de fidélité.</p><form id="msoManualForm"><input id="msoManualCode" type="text" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" autocomplete="off" aria-label="Code client à six chiffres" required><p id="msoManualFeedback" role="status" aria-live="polite"></p><button id="msoManualSubmit" type="submit">Rechercher le client</button></form><button id="msoManualCancel" type="button">Retour à la caméra</button></section></div>
+<div class="mso-camera"><div class="mso-camera-window">
+<video autoplay="" class="mso-video" id="merchantScanVideo" muted="" playsinline=""></video>
+<div class="mso-fallback"></div>
 <div aria-hidden="true" class="mso-frame">
 <i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i>
 </div>
+</div></div>
 <div class="mso-sheet reward-sheet">
 <span class="mso-sheet-icon reward-icon">
 <svg viewbox="0 0 24 24"><path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7H8.7a2.2 2.2 0 1 1 0-4C11 3 12 7 12 7Zm0 0h3.3a2.2 2.2 0 1 0 0-4C13 3 12 7 12 7Z"></path></svg>
@@ -14819,6 +14821,57 @@ document.addEventListener('change',e=>{if(active&&e.target?.id==='mcGarage')clos
   #merchantScanOverlay.mso.points .mso-keypad button,#merchantScanOverlay.mso.points .mso-keypad span{height:33px}
 }
 </style>
+<style id="ps-v6200-scanner-layout">
+/* Disposition mobile validée : commandes en haut, caméra dégagée, clavier en bas. */
+#merchantScanOverlay.mso.open{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(110px,1fr) auto;
+  gap:clamp(10px,2vh,18px) 0;
+  box-sizing:border-box;
+  padding:max(12px,calc(env(safe-area-inset-top,0px) + 4px)) 20px max(18px,env(safe-area-inset-bottom,0px));
+  overflow-y:auto;overflow-x:hidden;
+}
+#merchantScanOverlay .mso-close,#merchantScanOverlay .mso-tools{
+  grid-area:1/1;position:relative;inset:auto;align-self:start;
+}
+#merchantScanOverlay .mso-close{justify-self:end}
+#merchantScanOverlay .mso-tools{justify-self:start;max-width:calc(100% - 60px);min-height:48px;justify-content:center}
+#merchantScanOverlay .mso-camera{
+  grid-area:2/1;display:grid;place-items:center;min-width:0;min-height:0;
+  container-type:size;z-index:3;pointer-events:none;
+}
+#merchantScanOverlay.mso .mso-camera-window{
+  position:relative;width:min(58vw,245px,100%);aspect-ratio:1;max-height:100%;
+}
+#merchantScanOverlay.mso.points .mso-camera-window{width:min(62vw,260px,100%)}
+@media(max-height:760px){
+  #merchantScanOverlay.mso.points .mso-camera-window{width:min(55vw,225px,100%)}
+}
+@supports(width:1cqh){
+  #merchantScanOverlay.mso .mso-camera-window{width:min(58vw,245px,100cqw,100cqh)}
+  #merchantScanOverlay.mso.points .mso-camera-window{width:min(62vw,260px,100cqw,100cqh)}
+  @media(max-height:760px){
+    #merchantScanOverlay.mso.points .mso-camera-window{width:min(55vw,225px,100cqw,100cqh)}
+  }
+}
+#merchantScanOverlay.mso .mso-camera-window .mso-frame,
+#merchantScanOverlay.mso .mso-camera-window .mso-video,
+#merchantScanOverlay.mso .mso-camera-window .mso-fallback{
+  position:absolute;inset:0!important;transform:none!important;
+  width:100%!important;height:100%!important;max-width:none!important;
+}
+/* Les sélecteurs compacts d'origine ont une spécificité plus élevée en mode points. */
+#merchantScanOverlay.mso.points .mso-camera-window .mso-frame,
+#merchantScanOverlay.mso.points .mso-camera-window .mso-video,
+#merchantScanOverlay.mso.points .mso-camera-window .mso-fallback{
+  top:0!important;width:100%!important;max-width:none!important;
+}
+#merchantScanOverlay.mso .mso-sheet,#merchantScanOverlay.mso.points .points-sheet{
+  grid-area:3/1;position:relative;inset:auto;min-width:0;
+}
+</style>
+
 <!-- Ajout manuel de points depuis une fiche client déjà sélectionnée -->
 <div aria-hidden="true" class="cmp-modal" id="clientManualPointsModal">
 <div class="cmp-card">
