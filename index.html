@@ -5368,10 +5368,106 @@ let initialSplashPending=true;
 
 const el=id=>document.getElementById(id);
 const authHeaders={'apikey':KEY,'Content-Type':'application/json'};
-function showLogin(){hideMfa();const a=el('authLogin');if(a)a.hidden=false;const r=el('roleChoice');if(r)r.classList.remove('on');const c=el('authChoices');if(c)c.hidden=false;const e=el('authEmailBox');if(e)e.hidden=true;const signupBox=el('psSignupBox');if(signupBox)signupBox.hidden=true;const s=el('authSplash');if(initialSplashPending){if(s)s.hidden=false;if(a)a.hidden=true;return;}if(s)s.hidden=true;try{if(typeof merchantClose==='function')merchantClose()}catch(_){} }
-function message(t){const e=el('authEmailError');if(e)e.textContent=t}
+// Password recovery uses only Supabase Auth's verified, time-limited recovery session.
+// A recovery token is held in memory and NEVER promoted to a normal Point S session.
+let recoveryView='',recoveryToken=null,recoveryBusy=false;
+const recoverRedirect='https://pointsfc.vercel.app/';
+function readRecoveryCallback(){
+ const p=new URLSearchParams(location.hash.slice(1));
+ if(p.get('type')!=='recovery'&&!p.has('error_code')&&!p.has('error_description'))return null;
+ const result={token:p.get('type')==='recovery'?p.get('access_token'):null,error:p.has('error')||p.has('error_code')};
+ // Remove recovery credentials from the browser address bar.
+ history.replaceState(null,'',location.pathname+location.search);
+ return result;
+}
+let recoveryCallback=readRecoveryCallback();
+function hideRecovery(){recoveryView='';for(const id of ['psForgotBox','psResetBox']){const box=el(id);if(box)box.hidden=true}}
+function recoveryStatus(id,text){const s=el(id);if(s)s.textContent=text}
+function showRecoveryBox(id){
+ hideMfa();hideClientMfa();hideRecovery();
+ for(const name of ['authChoices','authEmailBox','psSignupBox']){const box=el(name);if(box)box.hidden=true}
+ const a=el('authLogin');if(a)a.hidden=false;const splash=el('authSplash');if(splash)splash.hidden=true;
+ recoveryView=id;el(id).hidden=false;
+}
+function showForgot(text=''){
+ if(busy||recoveryBusy)return;
+ recoveryToken=null;showRecoveryBox('psForgotBox');
+ const input=el('psForgotEmail');if(!input.value)input.value=el('authEmailInput')?.value.trim()||'';
+ recoveryStatus('psForgotStatus',text);input.focus();
+}
+function recoveryBack(text=''){
+ if(recoveryBusy)return;
+ recoveryToken=null;el('psResetPassword').value='';el('psResetConfirm').value='';
+ hideRecovery();showEmail();message(text,text.startsWith('Mot de passe modifié'));el('authEmailInput').focus();
+}
+async function requestRecovery(){
+ if(recoveryBusy||recoveryView!=='psForgotBox')return;
+ const input=el('psForgotEmail'),email=input.value.trim();
+ if(!email||!input.checkValidity()){recoveryStatus('psForgotStatus','Saisissez une adresse e-mail valide.');return}
+ recoveryBusy=true;el('psForgotSubmit').disabled=true;el('psForgotBack').disabled=true;
+ recoveryStatus('psForgotStatus','Envoi du lien sécurisé…');
+ try{
+  const r=await fetch(URL+'/auth/v1/recover?redirect_to='+encodeURIComponent(recoverRedirect),{method:'POST',headers:authHeaders,body:JSON.stringify({email})});
+  // Supabase intentionally does not confirm whether an account exists.
+  if(r.status===429){recoveryStatus('psForgotStatus','Veuillez patienter avant de demander un autre lien.');return}
+  if(!r.ok){recoveryStatus('psForgotStatus','Envoi indisponible pour le moment. Réessayez plus tard ou contactez votre garage.');return}
+  el('authEmailInput').value=email;recoveryStatus('psForgotStatus','Si un compte correspond à cette adresse, un lien vous sera envoyé. Vérifiez aussi vos courriers indésirables.');
+ }catch(_){recoveryStatus('psForgotStatus','Connexion impossible. Vérifiez votre accès Internet et réessayez.')}
+ finally{recoveryBusy=false;el('psForgotSubmit').disabled=false;el('psForgotBack').disabled=false}
+}
+async function beginRecovery(callback){
+ // Never restore a previous session or enter the merchant/client UI from a recovery link.
+ try{sessionStorage.removeItem('ps_v659_refresh_token');sessionStorage.removeItem('ps_v659_last_role')}catch(_){}
+ session=null;allowed={merchant:false,client:false};document.body.classList.remove('ps-client-authorized');
+ window.psLegal.reset();window.dispatchEvent(new CustomEvent('ps-auth-session',{detail:{token:null,merchant:false}}));
+ if(!callback.token||callback.error){showForgot('Lien invalide ou expiré. Demandez un nouveau lien de réinitialisation.');return}
+ showRecoveryBox('psResetBox');el('psResetSubmit').disabled=true;el('psResetBack').disabled=true;
+ recoveryStatus('psResetStatus','Vérification du lien…');recoveryBusy=true;
+ try{
+  const user=await call('/auth/v1/user',callback.token);
+  if(!user?.id||!user.email)throw Error('invalid');
+  recoveryToken=callback.token;
+  el('psResetAccount').textContent='Compte : '+user.email;
+  el('authEmailInput').value=user.email;el('psResetSubmit').disabled=false;
+  recoveryStatus('psResetStatus','');el('psResetPassword').focus();
+ }catch(_){recoveryBusy=false;showForgot('Lien invalide ou expiré. Demandez un nouveau lien de réinitialisation.');return}
+ finally{recoveryBusy=false;el('psResetBack').disabled=false}
+}
+async function saveRecoveryPassword(){
+ if(recoveryBusy||!recoveryToken||recoveryView!=='psResetBox')return;
+ const first=el('psResetPassword'),confirm=el('psResetConfirm'),password=first.value;
+ if(password.length<8){recoveryStatus('psResetStatus','Choisissez un mot de passe de 8 caractères minimum.');first.focus();return}
+ if(password!==confirm.value){recoveryStatus('psResetStatus','Les deux mots de passe ne correspondent pas.');confirm.focus();return}
+ recoveryBusy=true;el('psResetSubmit').disabled=true;el('psResetBack').disabled=true;
+ recoveryStatus('psResetStatus','Modification du mot de passe…');
+ const token=recoveryToken;
+ try{
+  const r=await fetch(URL+'/auth/v1/user',{method:'PUT',headers:{...authHeaders,Authorization:'Bearer '+token},body:JSON.stringify({password})});
+  if(r.status===401||r.status===403){recoveryToken=null;first.value='';confirm.value='';recoveryBusy=false;showForgot('Lien invalide ou expiré. Demandez un nouveau lien de réinitialisation.');return}
+  if(!r.ok){const d=await r.json().catch(()=>({}));if(d.code==='same_password'||d.error_code==='same_password'){recoveryStatus('psResetStatus','Choisissez un mot de passe différent de l’ancien.')}else if(d.code==='weak_password'||d.error_code==='weak_password'||r.status===422||r.status===400){recoveryStatus('psResetStatus','Mot de passe refusé. Essayez un mot de passe plus long et différent de l’ancien.')}else{recoveryStatus('psResetStatus','Modification impossible pour le moment. Réessayez.')}return}
+  recoveryToken=null;first.value='';confirm.value='';
+  // Revoke the recovery session (and other refresh sessions) and require normal login + MFA.
+  try{await fetch(URL+'/auth/v1/logout?scope=global',{method:'POST',headers:{...authHeaders,Authorization:'Bearer '+token}})}catch(_){}
+  recoveryBusy=false;recoveryBack('Mot de passe modifié. Connectez-vous avec votre nouveau mot de passe.');
+ }catch(_){recoveryStatus('psResetStatus','Connexion interrompue. Réessayez ou revenez à la connexion avec le nouveau mot de passe.')}
+ finally{recoveryBusy=false;el('psResetSubmit').disabled=!recoveryToken;el('psResetBack').disabled=false}
+}
+function installRecovery(){
+ const emailBox=el('authEmailBox'),password=el('authEmailPassword');if(!emailBox||!password)return;
+ const style=document.createElement('style');style.textContent=`#authLogin #psForgotLink{display:block;margin:11px 0 7px auto;min-height:44px;padding:8px 0 8px 12px;border:0;background:transparent;color:#073b94;font-family:inherit;font-weight:700;font-size:14px;line-height:1.3;text-align:right;cursor:pointer}#authLogin #psForgotLink:focus-visible{outline:2px solid #2284dc;outline-offset:3px;border-radius:4px}#authLogin .ps-recovery-box[hidden]{display:none!important}#authLogin .ps-recovery-box h1{text-align:center;color:#104b87;font-size:25px;font-weight:900}#authLogin .ps-recovery-box .intro{text-align:center;line-height:1.55}#authLogin .ps-recovery-box label{display:block;margin:14px 0 6px}#authLogin .ps-recovery-box .auth-choice{width:100%;margin-top:16px!important;display:block}#authLogin .ps-recovery-status{font-size:14px;line-height:1.5;color:#174e83;overflow-wrap:anywhere;white-space:normal;margin-top:12px}#authLogin .ps-recovery-status:empty{display:none}#authLogin .ps-recovery-box .auth-back{min-height:44px}#authLogin .ps-recovery-box button:disabled{opacity:.55;cursor:wait}#authLogin .ps-recovery-box input{font-size:16px!important}#authLogin #authEmailError.ps-recovery-success{color:#197440!important}`;document.head.appendChild(style);
+ const link=document.createElement('button');link.type='button';link.id='psForgotLink';link.textContent='Mot de passe oublié ?';link.onclick=()=>showForgot();password.insertAdjacentElement('afterend',link);
+ const forgot=document.createElement('section');forgot.id='psForgotBox';forgot.className='auth-box ps-recovery-box';forgot.hidden=true;
+ forgot.innerHTML='<button type="button" class="auth-back" id="psForgotBack">‹ Retour</button><h1>Mot de passe oublié</h1><p class="intro">Saisissez l’adresse e-mail de votre compte Point S Fidélité. Vous recevrez un lien sécurisé pour choisir un nouveau mot de passe.</p><form id="psForgotForm"><label for="psForgotEmail">Adresse e-mail</label><input id="psForgotEmail" class="auth-input" type="email" autocomplete="email" placeholder="vous@exemple.fr" required><button type="submit" class="auth-choice email" id="psForgotSubmit">Envoyer le lien</button><p class="ps-recovery-status" id="psForgotStatus" role="status" aria-live="polite"></p></form>';
+ const reset=document.createElement('section');reset.id='psResetBox';reset.className='auth-box ps-recovery-box';reset.hidden=true;
+ reset.innerHTML='<button type="button" class="auth-back" id="psResetBack">‹ Retour</button><h1>Nouveau mot de passe</h1><p class="intro" id="psResetAccount">Choisissez votre nouveau mot de passe.</p><form id="psResetForm"><label for="psResetPassword">Nouveau mot de passe</label><input id="psResetPassword" class="auth-input" type="password" autocomplete="new-password" minlength="8" required placeholder="8 caractères minimum"><label for="psResetConfirm">Confirmer le mot de passe</label><input id="psResetConfirm" class="auth-input" type="password" autocomplete="new-password" minlength="8" required placeholder="Retapez votre mot de passe"><button type="submit" class="auth-choice email" id="psResetSubmit" disabled>Modifier mon mot de passe</button><p class="ps-recovery-status" id="psResetStatus" role="status" aria-live="polite"></p></form>';
+ emailBox.after(forgot,reset);el('psForgotBack').onclick=()=>recoveryBack();el('psResetBack').onclick=()=>recoveryBack();
+ el('psForgotForm').addEventListener('submit',e=>{e.preventDefault();requestRecovery()});el('psResetForm').addEventListener('submit',e=>{e.preventDefault();saveRecoveryPassword()});
+}
+
+function showLogin(){hideRecovery();hideMfa();const a=el('authLogin');if(a)a.hidden=false;const r=el('roleChoice');if(r)r.classList.remove('on');const c=el('authChoices');if(c)c.hidden=false;const e=el('authEmailBox');if(e)e.hidden=true;const signupBox=el('psSignupBox');if(signupBox)signupBox.hidden=true;const s=el('authSplash');if(initialSplashPending){if(s)s.hidden=false;if(a)a.hidden=true;return;}if(s)s.hidden=true;try{if(typeof merchantClose==='function')merchantClose()}catch(_){} }
+function message(t,success=false){const e=el('authEmailError');if(e){e.textContent=t;e.classList.toggle('ps-recovery-success',success)}}
 async function call(path,token){const r=await fetch(URL+path,{headers:{...authHeaders,Authorization:'Bearer '+token}});if(!r.ok)throw Error('Vérification des droits impossible ('+r.status+').');return r.json()}
-async function login(){if(busy)return;const email=el('authEmailInput')?.value.trim(),password=el('authEmailPassword')?.value;if(!email||!el('authEmailInput').checkValidity()||!password){message('Saisissez votre e-mail et votre mot de passe.');return}busy=true;message('Connexion sécurisée en cours…');try{const r=await fetch(URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:authHeaders,body:JSON.stringify({email,password})});const d=await r.json();if(!r.ok||!d.access_token)throw Error('E-mail ou mot de passe incorrect.');const [teamResult,clientResult]=await Promise.allSettled([call('/rest/v1/equipe_garage?select=id&limit=1',d.access_token),call('/rest/v1/clients?select=id&limit=1',d.access_token)]);const team=teamResult.status==='fulfilled'?teamResult.value:[];const client=clientResult.status==='fulfilled'?clientResult.value:[];allowed={merchant:team.length>0,client:client.length>0};if(!allowed.merchant&&!allowed.client){/* La RLS masque la fiche client avant MFA. L'Edge Function vérifie l'éligibilité avant l'envoi. */allowed.client=true;}session={token:d.access_token};if(d.refresh_token)try{sessionStorage.setItem('ps_v659_refresh_token',d.refresh_token)}catch(_){};el('authEmailPassword').value='';message('');const box=el('authLogin');if(box)box.hidden=true;const role=el('roleChoice');if(role)role.classList.remove('on');if(allowed.merchant){showMfa();await sendMfa()}else{showClientMfa();await sendClientMfa()}}catch(e){session=null;allowed={merchant:false,client:false};message(e.message);showEmail()}finally{busy=false}}
+async function login(){if(busy||recoveryView)return;const email=el('authEmailInput')?.value.trim(),password=el('authEmailPassword')?.value;if(!email||!el('authEmailInput').checkValidity()||!password){message('Saisissez votre e-mail et votre mot de passe.');return}busy=true;message('Connexion sécurisée en cours…');try{const r=await fetch(URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:authHeaders,body:JSON.stringify({email,password})});const d=await r.json();if(!r.ok||!d.access_token)throw Error('E-mail ou mot de passe incorrect.');const [teamResult,clientResult]=await Promise.allSettled([call('/rest/v1/equipe_garage?select=id&limit=1',d.access_token),call('/rest/v1/clients?select=id&limit=1',d.access_token)]);const team=teamResult.status==='fulfilled'?teamResult.value:[];const client=clientResult.status==='fulfilled'?clientResult.value:[];allowed={merchant:team.length>0,client:client.length>0};if(!allowed.merchant&&!allowed.client){/* La RLS masque la fiche client avant MFA. L'Edge Function vérifie l'éligibilité avant l'envoi. */allowed.client=true;}session={token:d.access_token};if(d.refresh_token)try{sessionStorage.setItem('ps_v659_refresh_token',d.refresh_token)}catch(_){};el('authEmailPassword').value='';message('');const box=el('authLogin');if(box)box.hidden=true;const role=el('roleChoice');if(role)role.classList.remove('on');if(allowed.merchant){showMfa();await sendMfa()}else{showClientMfa();await sendClientMfa()}}catch(e){session=null;allowed={merchant:false,client:false};message(e.message);showEmail()}finally{busy=false}}
 
 function ensureMfa(){
  if(el('psMerchantMfa'))return;
@@ -5428,10 +5524,10 @@ async function verifyClientMfa(code){if(clientMfaBusy||!session?.token)return;if
 
 async function enterAuthorized(role){if(!session||!allowed[role]||(role==='merchant'&&!session.mfaVerified)||(role==='client'&&!session.clientMfaVerified))return;const current=session;if(role==='client'&&!current.legalAccepted){const ok=await window.psLegal.requireAcceptance(current.token);if(session!==current)return;if(!ok){signout();return}current.legalAccepted=true;}try{sessionStorage.setItem('ps_v659_last_role',role)}catch(_){}document.body.classList.toggle('ps-client-authorized',role==='client');window.dispatchEvent(new CustomEvent('ps-auth-session',{detail:{token:session.token,merchant:role==='merchant'}}));window.chooseRole(role)}
 
-function showEmail(){if(el('authChoices'))el('authChoices').hidden=true;if(el('authEmailBox'))el('authEmailBox').hidden=false;if(el('authLogin'))el('authLogin').hidden=false}
+function showEmail(){hideRecovery();if(el('authChoices'))el('authChoices').hidden=true;if(el('authEmailBox'))el('authEmailBox').hidden=false;if(el('authLogin'))el('authLogin').hidden=false}
 function signout(){window.psLegal.reset();try{sessionStorage.removeItem('ps_v659_refresh_token');sessionStorage.removeItem('ps_v659_last_role')}catch(_){}document.body.classList.remove('ps-client-authorized');hideMfa();hideClientMfa();window.dispatchEvent(new CustomEvent('ps-auth-session',{detail:{token:null,merchant:false}}));session=null;allowed={merchant:false,client:false};sessionStorage.removeItem('pointsS_demo_session');sessionStorage.removeItem('pointsS_auth_mode');if(el('authEmailPassword'))el('authEmailPassword').value='';if(typeof setHomeTab==='function')setHomeTab('infos');showLogin()}
 
-function showSignup(){
+function showSignup(){hideRecovery();
  const c=el('authChoices');if(c)c.hidden=true;
  const e=el('authEmailBox');if(e)e.hidden=true;
  let box=el('psSignupBox');
@@ -5443,6 +5539,7 @@ async function signup(){const email=el('psSignupEmail').value.trim(),password=el
 function install(){const choices=el('authChoices');if(choices){choices.innerHTML='<h1>Bienvenue</h1><p class="intro">Votre fidélité, à portée de main.</p><button type="button" class="auth-choice email" id="psEntryLogin">Me connecter</button><button type="button" class="auth-choice email" id="psEntrySignup" style="background:#f0f7ff;color:#15559b;border:1px solid #d8e6f5">Créer un compte</button><p class="auth-note">Point S Ajaccio · Point S Alata</p>';el('psEntryLogin').onclick=()=>showEmail();el('psEntrySignup').onclick=()=>showSignup();}const note=document.querySelector('#authChoices .auth-note');if(note){note.textContent='Connexion sécurisée avec votre compte Point S.';const links=document.createElement('div');links.innerHTML=window.psLegal.links();note.after(links)}const emailNote=document.querySelector('#authEmailBox .auth-note');if(emailNote)emailNote.textContent='Votre compte doit être autorisé dans Point S.';const intro=document.querySelector('#authEmailBox .intro');if(intro)intro.textContent='Connectez-vous avec votre compte Point S.';
 const input=el('authEmailInput');if(input&&!el('authEmailPassword')){const label=document.createElement('label');label.htmlFor='authEmailPassword';label.textContent='Mot de passe';label.style.display='block';label.style.marginTop='15px';const pw=document.createElement('input');pw.id='authEmailPassword';pw.type='password';pw.autocomplete='current-password';pw.required=true;pw.className='auth-input';pw.placeholder='Votre mot de passe';input.insertAdjacentElement('afterend',label);label.insertAdjacentElement('afterend',pw);pw.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();login()}})}
 const btn=document.querySelector('#authEmailBox button.auth-choice.email');if(btn)btn.textContent='Se connecter';
+installRecovery();
 window.authEnterDemo=()=>showLogin();window.authDemoLogin=login;
 window.authProvider=function(provider){const m=el('authProviderMsg');if(m){m.hidden=false;m.textContent='Connexion '+provider+' non configurée. Utilisez votre adresse e-mail et votre mot de passe.'}};
 const choose=window.chooseRole;window.chooseRole=function(role){if(!session||!allowed[role==='merchant'?'merchant':'client']||(role==='merchant'&&!session.mfaVerified)||(role==='client'&&!session.clientMfaVerified)){showLogin();return}if(role==='client'&&!session.legalAccepted){enterAuthorized('client');return}choose?.(role)};
@@ -5479,10 +5576,10 @@ sessionStorage.removeItem('pointsS_demo_session');sessionStorage.removeItem('poi
 // Aucun écran de chargement supplémentaire n'est créé.
 showLogin();
 // Laisser l'animation Point S visible avant l'ecran de connexion.
-setTimeout(function(){initialSplashPending=false;restoreSessionAfterRefresh();},2200);
+setTimeout(function(){initialSplashPending=false;if(recoveryCallback){const callback=recoveryCallback;recoveryCallback=null;beginRecovery(callback);return}restoreSessionAfterRefresh();},2200);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
-window.addEventListener('pageshow',()=>{if(!session)showLogin()});
+window.addEventListener('pageshow',()=>{if(!session&&!recoveryView)showLogin()});
 })();
 </script>
 <style id="ps-rpc-style">
