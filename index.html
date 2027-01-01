@@ -1484,7 +1484,7 @@ function garage(){garagesPage();return;openPanel('Votre garage Point S',`<div cl
 function wallet(){openPanel('Ajouter à Cartes Apple',`<p>La carte Apple Wallet nécessitera un pass signé et un serveur d'émission. Cette maquette ne peut pas ajouter une véritable carte Wallet.</p><button class="primary" onclick="card()">Afficher ma carte et mon QR code</button>`)}
 function appointment(){openPanel('Mes rendez-vous',`<p>Aucun rendez-vous enregistré dans cette démonstration.</p><label for="date">Date souhaitée</label><input class="field" id="date" type="date"><label for="service">Prestation</label><select class="field" id="service"><option>Pneumatiques</option><option>Entretien / révision</option><option>Freinage</option><option>Diagnostic</option></select><button class="primary" onclick="notice('Demande fictive : aucun rendez-vous envoyé')">Préparer une demande</button>`)}
 function info(){if(document.body.classList.contains('ps-client-authorized')&&typeof window.psOpenMyProfile==='function'){window.psOpenMyProfile();return;}openPanel('Mon espace',`<p><b>Bonjour <span id="psPanelFirstName">mon compte</span></b><br>Client chez Point S</p><button class="secondary" onclick="history()">Historique de fidélité</button><button class="secondary" onclick="garage()">Choisir mon garage</button>`)}
-function more(){openPanel('Plus',`<button class="secondary" onclick="progressPage()">Ma jauge de points</button><button class="secondary" onclick="info()">Mon profil</button><button class="secondary" onclick="history()">Historique</button><button class="secondary" onclick="garage()">Nos garages</button><button class="secondary" onclick="wheelPage()">Roue fidélité 🎡</button><button class="secondary" onclick="authLogout()">Se déconnecter</button><p class="small">Prototype local, sans connexion à des données clients réelles.</p>`)}
+function more(){openPanel('Plus',`<button class="secondary" onclick="progressPage()">Ma jauge de points</button><button class="secondary" onclick="info()">Mon profil</button><button class="secondary" onclick="history()">Historique</button><button class="secondary" onclick="garage()">Nos garages</button><button class="secondary" onclick="wheelPage()">Roue fidélité 🎡</button><button class="secondary" onclick="psLegal.view('terms')">Conditions d’utilisation</button><button class="secondary" onclick="psLegal.view('privacy')">Politique de confidentialité</button><button class="secondary" onclick="authLogout()">Se déconnecter</button>`)}
 function notifications(){openPanel('Notifications',`<p>Bienvenue sur votre espace fidélité Point S !</p><p class="small">Notifications de démonstration.</p>`)}
 
 const garageData=[{name:'Point S Ajaccio',sub:'RNF ISULA MECA',address:'32 Avenue Docteur Noël Franchini, 20090 Ajaccio',phone:'04 95 22 64 40',tel:'0495226440',url:'https://www.points.fr/centre/rnf-isula-meca-ajaccio/'},{name:'Point S Alata',sub:'RNF MOTORS',address:'Lieu-dit Figarella, Route de Sagone, 20167 Alata',phone:'04 95 29 01 90',tel:'0495290190',url:'https://www.points.fr/centre/rnf-motors-alata/'}];
@@ -5196,6 +5196,139 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #authLogin{z-index:2147483000!important}
 #roleChoice{z-index:2147483001!important}
 </style>
+<script id="ps-legal-v6192">
+/* V6.192 — Point S Fidélité : documents légaux et validation après MFA client. */
+(function(){
+'use strict';
+const API='https://lsffbioatihkjtiutgma.supabase.co/rest/v1/';
+const KEY='sb_publishable_Bx6iHefBbFc7dHy3CwEvmA_oLfVM36r';
+const ID='psLegalDialog';
+let pending=null, cycle=0, dialog, mode='view', docs=null, view='terms', token=null, priorFocus=null;
+const el=id=>document.getElementById(id);
+const q=sel=>dialog.querySelector(sel);
+const contact='contact.fidelite.rnf@gmail.com';
+function create(){
+ if(dialog)return;
+ const css=document.createElement('style');css.id='ps-legal-style';
+ css.textContent=`
+ #psLegalDialog{box-sizing:border-box;border:0;border-radius:26px;padding:0;width:min(94vw,560px);max-width:560px;max-height:92dvh;background:#fff;color:#173c6d;box-shadow:0 20px 70px #001c4d44;overflow:auto;overscroll-behavior:contain;font-family:Arial,Helvetica,sans-serif}
+ #psLegalDialog::backdrop{background:#06366ddd}
+ #psLegalDialog .ps-legal-brand{background:linear-gradient(155deg,#07529b,#104984 75%);padding:24px 18px 22px;text-align:center;color:#fff}
+ #psLegalDialog .ps-legal-brand img{display:block;width:min(72vw,330px);max-height:100px;height:auto;object-fit:contain;margin:0 auto}
+ #psLegalDialog .splash-identity{margin-top:12px}
+ #psLegalDialog .splash-identity .splash-line{font-size:clamp(23px,6vw,32px)!important}
+ #psLegalDialog .splash-identity .splash-tag{display:none}
+ #psLegalDialog .splash-green-stroke{margin-top:8px;width:78px}
+ #psLegalDialog .ps-legal-body{padding:24px 24px max(24px,env(safe-area-inset-bottom))}
+ #psLegalDialog h2{color:#073b94;font-size:23px;margin:0 0 8px;line-height:1.2;font-family:ui-rounded,system-ui,Arial,sans-serif;font-weight:800}
+ #psLegalDialog p{font-size:14px;line-height:1.55;margin:0 0 14px;color:#526781}
+ #psLegalDialog .ps-legal-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+ #psLegalDialog button{font:inherit;cursor:pointer;min-height:44px}
+ #psLegalDialog .ps-legal-tab{border:1px solid #d6e5f5;border-radius:12px;background:#f2f7fc;color:#073b94;padding:9px;font-size:13px;font-weight:700}
+ #psLegalDialog .ps-legal-tab[aria-selected="true"]{background:#073b94;color:white;border-color:#073b94}
+ #psLegalDialog article{border:1px solid #e0eaf5;border-radius:14px;background:#f8fbff;padding:15px;max-height:34dvh;overflow:auto;overscroll-behavior:contain;scroll-behavior:auto}
+ #psLegalDialog article h3{margin:0 0 7px;font-size:15px;line-height:1.35;color:#073b94}
+ #psLegalDialog article p{margin:0 0 17px;color:#304d72;font-size:14px}
+ #psLegalDialog article p:last-child{margin-bottom:0}
+ #psLegalDialog .ps-legal-version{color:#687d96;font-size:12px;margin:10px 0}
+ #psLegalDialog .ps-legal-check{display:flex;align-items:flex-start;gap:12px;margin:18px 0;font-size:14px;font-weight:600;line-height:1.5;color:#173c6d}
+ #psLegalDialog .ps-legal-check input{width:22px;height:22px;accent-color:#1ba463;flex-shrink:0;margin:0}
+ #psLegalDialog .ps-legal-primary{display:block;width:100%;border:0;border-radius:14px;background:#159b5c;color:white;font-weight:800;padding:14px;min-height:52px}
+ #psLegalDialog .ps-legal-primary:disabled{opacity:.52;cursor:not-allowed}
+ #psLegalDialog .ps-legal-secondary{display:block;width:100%;background:transparent;color:#073b94;border:0;font-size:14px;font-weight:700;margin-top:8px}
+ #psLegalDialog .ps-legal-status{font-size:13px;min-height:0;margin:10px 0;color:#a33030}
+ #psLegalDialog [hidden]{display:none!important}
+ .ps-legal-link{border:0;background:transparent;color:#073b94;text-decoration:underline;font-size:13px;font-weight:600;cursor:pointer;padding:7px;line-height:1.4}
+ @media(max-width:600px){#psLegalDialog{width:100%;max-width:none;max-height:100dvh;height:100dvh;border-radius:0;margin:0}#psLegalDialog .ps-legal-brand{padding-top:max(22px,env(safe-area-inset-top));padding-bottom:18px}#psLegalDialog .ps-legal-body{padding:19px 18px max(24px,env(safe-area-inset-bottom))}#psLegalDialog article{max-height:35dvh}}
+ `;
+ document.head.append(css);
+ dialog=document.createElement('dialog');dialog.id=ID;dialog.setAttribute('aria-labelledby','psLegalTitle');
+ dialog.innerHTML=`<div class="ps-legal-brand"></div><div class="ps-legal-body"><h2 id="psLegalTitle" tabindex="-1">Conditions d’utilisation</h2><p class="ps-legal-intro"></p><div class="ps-legal-tabs" role="tablist" aria-label="Documents légaux"><button type="button" class="ps-legal-tab" data-view="terms" role="tab" aria-selected="true" aria-controls="psLegalContent">Conditions d’utilisation</button><button type="button" class="ps-legal-tab" data-view="privacy" role="tab" aria-selected="false" aria-controls="psLegalContent">Confidentialité</button></div><article id="psLegalContent" role="region" aria-label="Document légal" tabindex="0"></article><div class="ps-legal-version"></div><label class="ps-legal-check"><input type="checkbox" id="psLegalCheckbox"><span>J’ai lu et j’accepte les conditions générales d’utilisation de Point S Fidélité.</span></label><p class="ps-legal-status" role="status" aria-live="polite"></p><button class="ps-legal-primary" type="button" disabled>Accepter et accéder à mon espace</button><button class="ps-legal-secondary ps-legal-retry" type="button" hidden>Réessayer</button><button class="ps-legal-secondary ps-legal-exit" type="button">Fermer</button></div>`;
+ const brand=q('.ps-legal-brand'), splash=el('authSplash');
+ const logo=splash?.querySelector('.splash-official-logo');
+ const identity=splash?.querySelector('.splash-identity');
+ if(logo)brand.append(logo.cloneNode(true));
+ if(identity)brand.append(identity.cloneNode(true));
+ document.body.append(dialog);
+ q('#psLegalCheckbox').addEventListener('change',()=>q('.ps-legal-primary').disabled=!q('#psLegalCheckbox').checked||!docs);
+ q('.ps-legal-primary').addEventListener('click',accept);
+ q('.ps-legal-retry').addEventListener('click',load);
+ q('.ps-legal-exit').addEventListener('click',()=>finish(false));
+ q('.ps-legal-tabs').addEventListener('click',e=>{const btn=e.target.closest('[data-view]');if(btn){view=btn.dataset.view;renderDocument()}});
+ dialog.addEventListener('cancel',e=>{e.preventDefault();if(mode==='view')finish(false)});
+}
+async function request(path,auth=null,opts={}){
+ const headers={apikey:KEY,Accept:'application/json',...(auth?{Authorization:'Bearer '+auth}:{}),...(opts.headers||{})};
+ const r=await fetch(API+path,{...opts,headers,cache:'no-store'});
+ if(!r.ok){const err=new Error('Service indisponible ('+r.status+').');err.status=r.status;throw err}
+ return r.json();
+}
+function renderDocument(){
+ const area=q('#psLegalContent');area.replaceChildren();
+ for(const btn of dialog.querySelectorAll('[data-view]'))btn.setAttribute('aria-selected',String(btn.dataset.view===view));
+ if(!docs){area.textContent='Chargement du document…';return}
+ for(const [heading,body] of docs[view]){
+  const h=document.createElement('h3'),p=document.createElement('p');h.textContent=heading;p.textContent=body;area.append(h,p);
+ }
+ area.scrollTop=0;q('.ps-legal-version').textContent='Version '+docs.version;
+}
+function status(s){q('.ps-legal-status').textContent=s}
+function open(which){
+ create();docs=null;view=which;priorFocus=document.activeElement;
+ q('#psLegalTitle').textContent=mode==='gate'?'Votre programme de fidélité':'Documents légaux';
+ q('.ps-legal-intro').textContent=mode==='gate'?'Pour accéder à votre espace, prenez connaissance de nos conditions d’utilisation.':'Consultez les documents de Point S Fidélité.';
+ q('.ps-legal-check').hidden=mode!=='gate';q('#psLegalCheckbox').checked=false;
+ q('.ps-legal-primary').hidden=mode!=='gate';q('.ps-legal-primary').disabled=true;
+ q('.ps-legal-retry').hidden=true;q('.ps-legal-exit').textContent=mode==='gate'?'Refuser et me déconnecter':'Fermer';q('.ps-legal-exit').disabled=false;
+ q('.ps-legal-version').textContent='';status('');renderDocument();
+ if(!dialog.open)dialog.showModal();
+ q('#psLegalTitle').focus({preventScroll:true});
+}
+async function existing(auth,version){
+ const rows=await request('ps_legal_acceptances?select=version,accepted_at&version=eq.'+encodeURIComponent(version)+'&limit=1',auth);
+ return Array.isArray(rows)&&rows.some(r=>r.version===version);
+}
+async function load(){
+ const n=++cycle;
+ docs=null;q('.ps-legal-primary').disabled=true;q('.ps-legal-retry').hidden=true;q('#psLegalCheckbox').checked=false;status('');renderDocument();
+ try{
+  const rows=await request('ps_legal_versions?select=version,terms,privacy&active=eq.true&limit=1');
+  if(n!==cycle||!dialog.open)return;
+  const d=rows?.[0];
+  if(!d||!Array.isArray(d.terms)||!Array.isArray(d.privacy))throw Error('Document indisponible.');
+  if(mode==='gate'&&await existing(token,d.version)){if(n===cycle)finish(true);return}
+  if(n!==cycle||!dialog.open)return;docs=d;renderDocument();
+ }catch(e){if(n!==cycle||!dialog.open)return;status('Impossible de charger les documents. Vérifiez votre connexion et réessayez, ou contactez '+contact+'.');q('.ps-legal-retry').hidden=false}
+}
+async function accept(){
+ if(mode!=='gate'||!token||!docs||!q('#psLegalCheckbox').checked||q('.ps-legal-primary').disabled)return;
+ const n=cycle,t=token,v=docs.version;
+ const btn=q('.ps-legal-primary');btn.disabled=true;q('#psLegalCheckbox').disabled=true;q('.ps-legal-exit').disabled=true;status('Enregistrement de votre validation…');
+ try{
+  try{await request('ps_legal_acceptances',t,{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({version:v})})}catch(e){if(e.status!==409)throw e}
+  if(!await existing(t,v))throw Error('Validation non confirmée.');
+  if(n===cycle)finish(true);
+ }catch(e){if(n===cycle){status('La validation n’a pas pu être confirmée. Réessayez ou reconnectez-vous.');btn.disabled=false}}
+ finally{if(n===cycle){q('#psLegalCheckbox').disabled=false;q('.ps-legal-exit').disabled=false}}
+}
+function finish(ok){
+ cycle++;
+ const p=pending;pending=null;token=null;docs=null;
+ if(dialog?.open)dialog.close();
+ if(dialog){q('#psLegalCheckbox').disabled=false;q('.ps-legal-exit').disabled=false;}
+ if(mode==='view'&&priorFocus?.isConnected)priorFocus.focus({preventScroll:true});
+ mode='view';priorFocus=null;
+ if(p)p.resolve(ok);
+}
+window.psLegal={
+ async requireAcceptance(t){if(pending&&token===t)return pending.promise;if(pending)finish(false);create();mode='gate';token=t;let resolve;const promise=new Promise(r=>resolve=r);pending={promise,resolve};open('terms');load();return promise},
+ view(which='terms'){if(pending){view=which;renderDocument();return}mode='view';open(which);load()},
+ reset(){if(dialog?.open||pending)finish(false)},
+ links(){create();return '<button class="ps-legal-link" type="button" onclick="psLegal.view(\'terms\')">Conditions d’utilisation</button><button class="ps-legal-link" type="button" onclick="psLegal.view(\'privacy\')">Politique de confidentialité</button>'}
+};
+})();
+
+</script>
 <script id="ps-secure-login-v2">
 (function(){'use strict';
 const URL='https://lsffbioatihkjtiutgma.supabase.co';
@@ -5263,26 +5396,26 @@ function clientMfaLock(value){el('psClientMfaValidate').disabled=value;el('psCli
 async function sendClientMfa(){if(clientMfaBusy||!session?.token)return;clientMfaBusy=true;clientMfaLock(true);clientMfaStatus('Envoi du code par e-mail…');try{await mfaCall('send-client-code',{});clientMfaStatus('Code envoyé. Consultez votre boîte e-mail (validité : 5 minutes).')}catch(e){clientMfaStatus('Envoi impossible : '+e.message)}finally{clientMfaBusy=false;clientMfaLock(false)}}
 async function verifyClientMfa(code){if(clientMfaBusy||!session?.token)return;if(!/^\d{6}$/.test(code)){clientMfaStatus('Saisissez exactement 6 chiffres.');return}clientMfaBusy=true;clientMfaLock(true);clientMfaStatus('Vérification du code…');try{const result=await mfaCall('verify-client-code',{code});if(result.success!==true)throw Error('Code incorrect ou expiré.');const verified=await call('/rest/v1/rpc/client_mfa_verified',session.token);if(verified!==true)throw Error('La session client n’est pas encore validée côté serveur.');const clientRows=await call('/rest/v1/clients?select=id&limit=1',session.token);if(!Array.isArray(clientRows)||clientRows.length===0)throw Error('Aucun espace client autorisé pour ce compte.');allowed.client=true;session.clientMfaVerified=true;hideClientMfa();enterAuthorized('client')}catch(e){clientMfaStatus('Vérification refusée : '+e.message)}finally{clientMfaBusy=false;clientMfaLock(false)}}
 
-function enterAuthorized(role){if(!session||!allowed[role]||(role==='merchant'&&!session.mfaVerified)||(role==='client'&&!session.clientMfaVerified))return;try{sessionStorage.setItem('ps_v659_last_role',role)}catch(_){}document.body.classList.toggle('ps-client-authorized',role==='client');window.dispatchEvent(new CustomEvent('ps-auth-session',{detail:{token:session.token,merchant:role==='merchant'}}));window.chooseRole(role)}
+async function enterAuthorized(role){if(!session||!allowed[role]||(role==='merchant'&&!session.mfaVerified)||(role==='client'&&!session.clientMfaVerified))return;const current=session;if(role==='client'&&!current.legalAccepted){const ok=await window.psLegal.requireAcceptance(current.token);if(session!==current)return;if(!ok){signout();return}current.legalAccepted=true;}try{sessionStorage.setItem('ps_v659_last_role',role)}catch(_){}document.body.classList.toggle('ps-client-authorized',role==='client');window.dispatchEvent(new CustomEvent('ps-auth-session',{detail:{token:session.token,merchant:role==='merchant'}}));window.chooseRole(role)}
 
 function showEmail(){if(el('authChoices'))el('authChoices').hidden=true;if(el('authEmailBox'))el('authEmailBox').hidden=false;if(el('authLogin'))el('authLogin').hidden=false}
-function signout(){try{sessionStorage.removeItem('ps_v659_refresh_token');sessionStorage.removeItem('ps_v659_last_role')}catch(_){}document.body.classList.remove('ps-client-authorized');hideMfa();hideClientMfa();window.dispatchEvent(new CustomEvent('ps-auth-session',{detail:{token:null,merchant:false}}));session=null;allowed={merchant:false,client:false};sessionStorage.removeItem('pointsS_demo_session');sessionStorage.removeItem('pointsS_auth_mode');if(el('authEmailPassword'))el('authEmailPassword').value='';showLogin()}
+function signout(){window.psLegal.reset();try{sessionStorage.removeItem('ps_v659_refresh_token');sessionStorage.removeItem('ps_v659_last_role')}catch(_){}document.body.classList.remove('ps-client-authorized');hideMfa();hideClientMfa();window.dispatchEvent(new CustomEvent('ps-auth-session',{detail:{token:null,merchant:false}}));session=null;allowed={merchant:false,client:false};sessionStorage.removeItem('pointsS_demo_session');sessionStorage.removeItem('pointsS_auth_mode');if(el('authEmailPassword'))el('authEmailPassword').value='';showLogin()}
 
 function showSignup(){
  const c=el('authChoices');if(c)c.hidden=true;
  const e=el('authEmailBox');if(e)e.hidden=true;
  let box=el('psSignupBox');
- if(!box){box=document.createElement('section');box.id='psSignupBox';box.className='auth-box';box.innerHTML='<h1>Créer un compte</h1><p class="intro">Créez votre carte de fidélité Point S.</p>'+(window.rnfInvitation()?'<p class="intro">Invitation reçue. Après confirmation de votre e-mail, votre parrain pourra recevoir 5 points.</p>':'')+'<label for="psSignupFirstName">Prénom</label><input class="auth-input" id="psSignupFirstName" type="text" autocomplete="given-name" required maxlength="100" placeholder="Votre prénom"><label for="psSignupLastName" style="display:block;margin-top:14px">Nom</label><input class="auth-input" id="psSignupLastName" type="text" autocomplete="family-name" required maxlength="100" placeholder="Votre nom"><label for="psSignupEmail" style="display:block;margin-top:14px">Adresse e-mail</label><input class="auth-input" id="psSignupEmail" type="email" autocomplete="email" required placeholder="vous@exemple.fr"><label for="psSignupPassword" style="display:block;margin-top:14px">Mot de passe</label><input class="auth-input" id="psSignupPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="8 caractères minimum"><p id="psSignupStatus" role="status" style="font-size:13px;line-height:1.5"></p><button type="button" id="psSignupSubmit" class="auth-choice email">Créer mon compte</button><button type="button" id="psSignupBack" class="auth-choice email" style="background:#eef5ff;color:#16518e">Retour</button>';el('authChoices').insertAdjacentElement('afterend',box);el('psSignupBack').onclick=()=>showLogin();el('psSignupSubmit').onclick=signup;}
+ if(!box){box=document.createElement('section');box.id='psSignupBox';box.className='auth-box';box.innerHTML='<h1>Créer un compte</h1><p class="intro">Créez votre carte de fidélité Point S.</p>'+(window.rnfInvitation()?'<p class="intro">Invitation reçue. Après confirmation de votre e-mail, votre parrain pourra recevoir 5 points.</p>':'')+'<label for="psSignupFirstName">Prénom</label><input class="auth-input" id="psSignupFirstName" type="text" autocomplete="given-name" required maxlength="100" placeholder="Votre prénom"><label for="psSignupLastName" style="display:block;margin-top:14px">Nom</label><input class="auth-input" id="psSignupLastName" type="text" autocomplete="family-name" required maxlength="100" placeholder="Votre nom"><label for="psSignupEmail" style="display:block;margin-top:14px">Adresse e-mail</label><input class="auth-input" id="psSignupEmail" type="email" autocomplete="email" required placeholder="vous@exemple.fr"><label for="psSignupPassword" style="display:block;margin-top:14px">Mot de passe</label><input class="auth-input" id="psSignupPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="8 caractères minimum"><div style="margin-top:12px;font-size:12px;line-height:1.5;color:#526781">GROUPE RNF traite les données nécessaires à votre compte de fidélité. Pour en savoir plus et connaître vos droits : '+window.psLegal.links()+'</div><p id="psSignupStatus" role="status" style="font-size:13px;line-height:1.5"></p><button type="button" id="psSignupSubmit" class="auth-choice email">Créer mon compte</button><button type="button" id="psSignupBack" class="auth-choice email" style="background:#eef5ff;color:#16518e">Retour</button>';el('authChoices').insertAdjacentElement('afterend',box);el('psSignupBack').onclick=()=>showLogin();el('psSignupSubmit').onclick=signup;}
  box.hidden=false;
 }
 async function signup(){const email=el('psSignupEmail').value.trim(),password=el('psSignupPassword').value,prenom=el('psSignupFirstName').value.trim(),nom=el('psSignupLastName').value.trim(),status=el('psSignupStatus'),button=el('psSignupSubmit');if(!prenom||!nom||!el('psSignupEmail').checkValidity()||password.length<8){status.textContent='Renseignez votre prénom, votre nom, un e-mail valide et un mot de passe de 8 caractères minimum.';return}button.disabled=true;status.textContent='Création en cours…';try{const r=await fetch(URL+'/auth/v1/signup?redirect_to='+encodeURIComponent(window.location.origin+'/'),{method:'POST',headers:authHeaders,body:JSON.stringify({email,password,data:{prenom,nom,points_role:'client',rnf_invitation:window.rnfInvitation()}})});const data=await r.json();if(!r.ok)throw Error(data.msg||data.message||data.error_description||'Création impossible');window.rnfClear();status.textContent='Compte créé. Vérifiez votre boîte e-mail pour confirmer votre adresse, puis connectez-vous à votre espace fidélité.';}catch(err){status.textContent=err.message}finally{button.disabled=false}}
 
-function install(){const choices=el('authChoices');if(choices){choices.innerHTML='<h1>Bienvenue</h1><p class="intro">Votre fidélité, à portée de main.</p><button type="button" class="auth-choice email" id="psEntryLogin">Me connecter</button><button type="button" class="auth-choice email" id="psEntrySignup" style="background:#f0f7ff;color:#15559b;border:1px solid #d8e6f5">Créer un compte</button><p class="auth-note">Point S Ajaccio · Point S Alata</p>';el('psEntryLogin').onclick=()=>showEmail();el('psEntrySignup').onclick=()=>showSignup();}const note=document.querySelector('#authChoices .auth-note');if(note)note.textContent='Connexion sécurisée avec votre compte Point S.';const emailNote=document.querySelector('#authEmailBox .auth-note');if(emailNote)emailNote.textContent='Votre compte doit être autorisé dans Point S.';const intro=document.querySelector('#authEmailBox .intro');if(intro)intro.textContent='Connectez-vous avec votre compte Point S.';
+function install(){const choices=el('authChoices');if(choices){choices.innerHTML='<h1>Bienvenue</h1><p class="intro">Votre fidélité, à portée de main.</p><button type="button" class="auth-choice email" id="psEntryLogin">Me connecter</button><button type="button" class="auth-choice email" id="psEntrySignup" style="background:#f0f7ff;color:#15559b;border:1px solid #d8e6f5">Créer un compte</button><p class="auth-note">Point S Ajaccio · Point S Alata</p>';el('psEntryLogin').onclick=()=>showEmail();el('psEntrySignup').onclick=()=>showSignup();}const note=document.querySelector('#authChoices .auth-note');if(note){note.textContent='Connexion sécurisée avec votre compte Point S.';const links=document.createElement('div');links.innerHTML=window.psLegal.links();note.after(links)}const emailNote=document.querySelector('#authEmailBox .auth-note');if(emailNote)emailNote.textContent='Votre compte doit être autorisé dans Point S.';const intro=document.querySelector('#authEmailBox .intro');if(intro)intro.textContent='Connectez-vous avec votre compte Point S.';
 const input=el('authEmailInput');if(input&&!el('authEmailPassword')){const label=document.createElement('label');label.htmlFor='authEmailPassword';label.textContent='Mot de passe';label.style.display='block';label.style.marginTop='15px';const pw=document.createElement('input');pw.id='authEmailPassword';pw.type='password';pw.autocomplete='current-password';pw.required=true;pw.className='auth-input';pw.placeholder='Votre mot de passe';input.insertAdjacentElement('afterend',label);label.insertAdjacentElement('afterend',pw);pw.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();login()}})}
 const btn=document.querySelector('#authEmailBox button.auth-choice.email');if(btn)btn.textContent='Se connecter';
 window.authEnterDemo=()=>showLogin();window.authDemoLogin=login;
 window.authProvider=function(provider){const m=el('authProviderMsg');if(m){m.hidden=false;m.textContent='Connexion '+provider+' non configurée. Utilisez votre adresse e-mail et votre mot de passe.'}};
-const choose=window.chooseRole;window.chooseRole=function(role){if(!session||!allowed[role==='merchant'?'merchant':'client']||(role==='merchant'&&!session.mfaVerified)||(role==='client'&&!session.clientMfaVerified)){showLogin();return}choose?.(role)};
+const choose=window.chooseRole;window.chooseRole=function(role){if(!session||!allowed[role==='merchant'?'merchant':'client']||(role==='merchant'&&!session.mfaVerified)||(role==='client'&&!session.clientMfaVerified)){showLogin();return}if(role==='client'&&!session.legalAccepted){enterAuthorized('client');return}choose?.(role)};
 window.showRoleChoice=function(){if(!session){showLogin();return}if(allowed.merchant&&!session.mfaVerified){showMfa();return}if(allowed.client&&!allowed.merchant&&!session.clientMfaVerified){showClientMfa();return}window.chooseRole(allowed.merchant?'merchant':'client')};
 window.completePointSLogin=window.showRoleChoice;
 window.authLogout=signout;
