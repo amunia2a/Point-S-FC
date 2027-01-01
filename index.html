@@ -5247,7 +5247,8 @@ function create(){
  #psLegalDialog .splash-identity .splash-tag{display:none}
  #psLegalDialog .splash-green-stroke{margin-top:8px;width:78px}
  #psLegalDialog .ps-legal-body{padding:24px 24px max(24px,env(safe-area-inset-bottom))}
- #psLegalDialog h2{color:#073b94;font-size:23px;margin:0 0 8px;line-height:1.2;font-family:ui-rounded,system-ui,Arial,sans-serif;font-weight:800}
+ #psLegalDialog h2{color:#073b94;font-size:23px;margin:0 0 8px;line-height:1.2;font-family:ui-rounded,system-ui,Arial,sans-serif;font-weight:800;text-align:center}
+ #psLegalTitle:focus{outline:none}
  #psLegalDialog p{font-size:14px;line-height:1.55;margin:0 0 14px;color:#526781}
  #psLegalDialog .ps-legal-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
  #psLegalDialog button{font:inherit;cursor:pointer;min-height:44px}
@@ -5263,6 +5264,8 @@ function create(){
  #psLegalDialog .ps-legal-primary{display:block;width:100%;border:0;border-radius:14px;background:#159b5c;color:white;font-weight:800;padding:14px;min-height:52px}
  #psLegalDialog .ps-legal-primary:disabled{opacity:.52;cursor:not-allowed}
  #psLegalDialog .ps-legal-secondary{display:block;width:100%;background:transparent;color:#073b94;border:0;font-size:14px;font-weight:700;margin-top:8px}
+ #psLegalDialog[data-mode="view"] .ps-legal-exit{min-height:50px;box-sizing:border-box;padding:13px 18px;border:0;border-radius:14px;background:#073b94;color:#fff;font-weight:800;font-size:15px;margin-top:14px;text-align:center}
+ #psLegalDialog[data-mode="view"] .ps-legal-exit:focus-visible{outline:2px solid #159b5c;outline-offset:3px}
  #psLegalDialog .ps-legal-status{font-size:13px;min-height:0;margin:10px 0;color:#a33030}
  #psLegalDialog [hidden]{display:none!important}
  .ps-legal-link{border:0;background:transparent;color:#073b94;text-decoration:underline;font-size:13px;font-weight:600;cursor:pointer;padding:7px;line-height:1.4}
@@ -5301,7 +5304,7 @@ function renderDocument(){
 }
 function status(s){q('.ps-legal-status').textContent=s}
 function open(which){
- create();docs=null;view=which;priorFocus=document.activeElement;
+ create();dialog.dataset.mode=mode;docs=null;view=which;priorFocus=document.activeElement;
  q('#psLegalTitle').textContent=mode==='gate'?'Vérification de votre compte':'Documents légaux';
  q('.ps-legal-intro').textContent=mode==='gate'?'Vérification de votre validation des conditions d’utilisation…':'Consultez les documents de Point S Fidélité.';q('.ps-legal-tabs').hidden=mode==='gate';q('#psLegalContent').hidden=mode==='gate';
  q('.ps-legal-check').hidden=true;q('#psLegalCheckbox').checked=false;
