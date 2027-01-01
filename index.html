@@ -5365,6 +5365,7 @@ const URL='https://lsffbioatihkjtiutgma.supabase.co';
 const KEY='sb_publishable_Bx6iHefBbFc7dHy3CwEvmA_oLfVM36r';
 let session=null,allowed={merchant:false,client:false},busy=false,mfaBusy=false;
 let initialSplashPending=true;
+let signupBusy=false,signupPending=false;
 
 const el=id=>document.getElementById(id);
 const authHeaders={'apikey':KEY,'Content-Type':'application/json'};
@@ -5389,7 +5390,7 @@ let recoveryCallback=readRecoveryCallback();
 function hideRecovery(){recoveryView='';for(const id of ['psForgotBox','psResetBox']){const box=el(id);if(box)box.hidden=true}}
 function recoveryStatus(id,text){const s=el(id);if(s)s.textContent=text}
 function showRecoveryBox(id){
- hideMfa();hideClientMfa();hideRecovery();
+ hideMfa();hideClientMfa();hideRecovery();hideSignupPending();
  for(const name of ['authChoices','authEmailBox','psSignupBox']){const box=el(name);if(box)box.hidden=true}
  const a=el('authLogin');if(a)a.hidden=false;const splash=el('authSplash');if(splash)splash.hidden=true;
  recoveryView=id;el(id).hidden=false;
@@ -5469,7 +5470,7 @@ function installRecovery(){
  el('psForgotForm').addEventListener('submit',e=>{e.preventDefault();requestRecovery()});el('psResetForm').addEventListener('submit',e=>{e.preventDefault();saveRecoveryPassword()});
 }
 
-function showLogin(){hideRecovery();hideMfa();const a=el('authLogin');if(a)a.hidden=false;const r=el('roleChoice');if(r)r.classList.remove('on');const c=el('authChoices');if(c)c.hidden=false;const e=el('authEmailBox');if(e)e.hidden=true;const signupBox=el('psSignupBox');if(signupBox)signupBox.hidden=true;const s=el('authSplash');if(initialSplashPending){if(s)s.hidden=false;if(a)a.hidden=true;return;}if(s)s.hidden=true;try{if(typeof merchantClose==='function')merchantClose()}catch(_){} }
+function showLogin(){hideRecovery();hideSignupPending();hideMfa();const a=el('authLogin');if(a)a.hidden=false;const r=el('roleChoice');if(r)r.classList.remove('on');const c=el('authChoices');if(c)c.hidden=false;const e=el('authEmailBox');if(e)e.hidden=true;const signupBox=el('psSignupBox');if(signupBox)signupBox.hidden=true;const s=el('authSplash');if(initialSplashPending){if(s)s.hidden=false;if(a)a.hidden=true;return;}if(s)s.hidden=true;try{if(typeof merchantClose==='function')merchantClose()}catch(_){} }
 function message(t,success=false){const e=el('authEmailError');if(e){e.textContent=t;e.classList.toggle('ps-recovery-success',success)}}
 async function call(path,token){const r=await fetch(URL+path,{headers:{...authHeaders,Authorization:'Bearer '+token}});if(!r.ok)throw Error('Vérification des droits impossible ('+r.status+').');return r.json()}
 async function login(){if(busy||recoveryView)return;const email=el('authEmailInput')?.value.trim(),password=el('authEmailPassword')?.value;if(!email||!el('authEmailInput').checkValidity()||!password){message('Saisissez votre e-mail et votre mot de passe.');return}busy=true;message('Connexion sécurisée en cours…');try{const r=await fetch(URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:authHeaders,body:JSON.stringify({email,password})});const d=await r.json();if(!r.ok||!d.access_token)throw Error('E-mail ou mot de passe incorrect.');const [teamResult,clientResult]=await Promise.allSettled([call('/rest/v1/equipe_garage?select=id&limit=1',d.access_token),call('/rest/v1/clients?select=id&limit=1',d.access_token)]);const team=teamResult.status==='fulfilled'?teamResult.value:[];const client=clientResult.status==='fulfilled'?clientResult.value:[];allowed={merchant:team.length>0,client:client.length>0};if(!allowed.merchant&&!allowed.client){/* La RLS masque la fiche client avant MFA. L'Edge Function vérifie l'éligibilité avant l'envoi. */allowed.client=true;}session={token:d.access_token};if(d.refresh_token)try{sessionStorage.setItem('ps_v659_refresh_token',d.refresh_token)}catch(_){};el('authEmailPassword').value='';message('');const box=el('authLogin');if(box)box.hidden=true;const role=el('roleChoice');if(role)role.classList.remove('on');if(allowed.merchant){showMfa();await sendMfa()}else{showClientMfa();await sendClientMfa()}}catch(e){session=null;allowed={merchant:false,client:false};message(e.message);showEmail()}finally{busy=false}}
@@ -5529,22 +5530,66 @@ async function verifyClientMfa(code){if(clientMfaBusy||!session?.token)return;if
 
 async function enterAuthorized(role){if(!session||!allowed[role]||(role==='merchant'&&!session.mfaVerified)||(role==='client'&&!session.clientMfaVerified))return;const current=session;if(role==='client'&&!current.legalAccepted){const ok=await window.psLegal.requireAcceptance(current.token);if(session!==current)return;if(!ok){signout();return}current.legalAccepted=true;}try{sessionStorage.setItem('ps_v659_last_role',role)}catch(_){}document.body.classList.toggle('ps-client-authorized',role==='client');window.dispatchEvent(new CustomEvent('ps-auth-session',{detail:{token:session.token,merchant:role==='merchant'}}));window.chooseRole(role)}
 
-function showEmail(){hideRecovery();if(el('authChoices'))el('authChoices').hidden=true;if(el('authEmailBox'))el('authEmailBox').hidden=false;if(el('authLogin'))el('authLogin').hidden=false}
+function showEmail(){hideRecovery();hideSignupPending();const signupBox=el('psSignupBox');if(signupBox)signupBox.hidden=true;if(el('authChoices'))el('authChoices').hidden=true;if(el('authEmailBox'))el('authEmailBox').hidden=false;if(el('authLogin'))el('authLogin').hidden=false}
 function signout(){window.psLegal.reset();try{sessionStorage.removeItem('ps_v659_refresh_token');sessionStorage.removeItem('ps_v659_last_role')}catch(_){}document.body.classList.remove('ps-client-authorized');hideMfa();hideClientMfa();window.dispatchEvent(new CustomEvent('ps-auth-session',{detail:{token:null,merchant:false}}));session=null;allowed={merchant:false,client:false};sessionStorage.removeItem('pointsS_demo_session');sessionStorage.removeItem('pointsS_auth_mode');if(el('authEmailPassword'))el('authEmailPassword').value='';if(typeof setHomeTab==='function')setHomeTab('infos');showLogin()}
 
-function showSignup(){hideRecovery();
+function hideSignupPending(){
+ signupPending=false;
+ const pending=el('psSignupPendingBox');if(pending)pending.hidden=true;
+ const layer=el('authLogin');if(layer)layer.classList.remove('ps-signup-pending');
+}
+function showSignupPending(email){
+ const layer=el('authLogin'),box=el('psSignupPendingBox');
+ if(!layer||!box)return;
+ hideRecovery();hideMfa();hideClientMfa();
+ for(const id of ['authChoices','authEmailBox','psSignupBox']){const other=el(id);if(other)other.hidden=true}
+ el('psSignupPendingEmail').textContent=email;
+ el('authEmailInput').value=email;el('authEmailPassword').value='';
+ signupPending=true;layer.classList.add('ps-signup-pending');layer.hidden=false;box.hidden=false;
+ layer.scrollTop=0;el('psSignupPendingTitle').focus({preventScroll:true});
+}
+function installSignupPending(){
+ const style=document.createElement('style');style.textContent=`#authLogin #psSignupPendingBox[hidden]{display:none!important}#authLogin.ps-signup-pending .auth-welcome{display:none!important}#authLogin #psSignupPendingBox{text-align:center;margin:26px auto 0!important;padding:30px 22px 24px!important}#authLogin #psSignupPendingBox .ps-signup-icon{display:grid;place-items:center;width:78px;height:78px;border-radius:50%;background:#e8f4ed;color:#278b4b;margin:0 auto 20px}#authLogin #psSignupPendingBox .ps-signup-icon svg{width:38px;height:38px}#authLogin #psSignupPendingTitle{font-family:inherit;font-weight:900;font-size:clamp(23px,6.2vw,28px);line-height:1.2;color:#104b87;margin:0 0 15px;outline:none}#authLogin #psSignupPendingBox .intro{font-size:15px;line-height:1.55;margin:0 0 15px}#authLogin #psSignupPendingBox .ps-signup-address{background:#edf5fe;border-radius:14px;padding:13px 10px;margin:0 0 19px;color:#104b87;font-size:15px;font-weight:700;overflow-wrap:anywhere;line-height:1.5}#authLogin #psSignupPendingBox .ps-signup-help{font-size:13px;line-height:1.5;color:#63748c;margin:18px 0 0!important}#authLogin #psSignupPendingBox .auth-choice{font-family:inherit!important;margin:20px 0 0!important;min-height:54px!important}#authLogin #psSignupBox button:disabled{opacity:.55;cursor:wait}@media(max-width:380px){#authLogin #psSignupPendingBox{margin:18px auto 0!important;padding:24px 17px 20px!important}}`;
+ document.head.appendChild(style);
+ const box=document.createElement('section');box.id='psSignupPendingBox';box.className='auth-box';box.hidden=true;box.setAttribute('aria-labelledby','psSignupPendingTitle');
+ box.innerHTML='<div class="ps-signup-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="12" width="38" height="27" rx="4"/><path d="m6 15 18 13 18-13"/><path d="M17 7h14"/></svg></div><h1 id="psSignupPendingTitle" tabindex="-1">Vérifiez votre boîte e-mail</h1><p class="intro">Votre inscription est en attente de confirmation. Ouvrez le lien de validation envoyé à cette adresse :</p><p class="ps-signup-address" id="psSignupPendingEmail"></p><p class="intro">Une fois votre adresse confirmée, revenez vous connecter pour accéder à votre espace Point S Fidélité.</p><button type="button" class="auth-choice email" id="psSignupPendingLogin">Me connecter</button><p class="ps-signup-help">Vous ne trouvez pas le message ? Pensez à vérifier vos courriers indésirables. Si besoin, contactez votre garage.</p>';
+ el('authEmailBox').insertAdjacentElement('afterend',box);
+ el('psSignupPendingLogin').onclick=()=>{showEmail();message('');el('authEmailPassword').focus()};
+}
+function showSignup(){if(signupBusy)return;hideRecovery();hideSignupPending();
  const c=el('authChoices');if(c)c.hidden=true;
  const e=el('authEmailBox');if(e)e.hidden=true;
  let box=el('psSignupBox');
  if(!box){box=document.createElement('section');box.id='psSignupBox';box.className='auth-box';box.innerHTML='<h1>Créer un compte</h1><p class="intro">Créez votre carte de fidélité Point S.</p>'+(window.rnfInvitation()?'<p class="intro">Invitation reçue. Après confirmation de votre e-mail, votre parrain pourra recevoir 5 points.</p>':'')+'<label for="psSignupFirstName">Prénom</label><input class="auth-input" id="psSignupFirstName" type="text" autocomplete="given-name" required maxlength="100" placeholder="Votre prénom"><label for="psSignupLastName" style="display:block;margin-top:14px">Nom</label><input class="auth-input" id="psSignupLastName" type="text" autocomplete="family-name" required maxlength="100" placeholder="Votre nom"><label for="psSignupEmail" style="display:block;margin-top:14px">Adresse e-mail</label><input class="auth-input" id="psSignupEmail" type="email" autocomplete="email" required placeholder="vous@exemple.fr"><label for="psSignupPassword" style="display:block;margin-top:14px">Mot de passe</label><input class="auth-input" id="psSignupPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="8 caractères minimum"><div style="margin-top:12px;font-size:12px;line-height:1.5;color:#526781">GROUPE RNF traite les données nécessaires à votre compte de fidélité. Consultez les documents ci-dessous. Les CGU seront à accepter après votre première connexion sécurisée. '+window.psLegal.links()+'</div><p id="psSignupStatus" role="status" style="font-size:13px;line-height:1.5"></p><button type="button" id="psSignupSubmit" class="auth-choice email">Créer mon compte</button><button type="button" id="psSignupBack" class="auth-choice email" style="background:#eef5ff;color:#16518e">Retour</button>';el('authChoices').insertAdjacentElement('afterend',box);el('psSignupBack').onclick=()=>showLogin();el('psSignupSubmit').onclick=signup;}
  box.hidden=false;
 }
-async function signup(){const email=el('psSignupEmail').value.trim(),password=el('psSignupPassword').value,prenom=el('psSignupFirstName').value.trim(),nom=el('psSignupLastName').value.trim(),status=el('psSignupStatus'),button=el('psSignupSubmit');if(!prenom||!nom||!el('psSignupEmail').checkValidity()||password.length<8){status.textContent='Renseignez votre prénom, votre nom, un e-mail valide et un mot de passe de 8 caractères minimum.';return}button.disabled=true;status.textContent='Création en cours…';try{const r=await fetch(URL+'/auth/v1/signup?redirect_to='+encodeURIComponent(window.location.origin+'/'),{method:'POST',headers:authHeaders,body:JSON.stringify({email,password,data:{prenom,nom,points_role:'client',rnf_invitation:window.rnfInvitation()}})});const data=await r.json();if(!r.ok)throw Error(data.msg||data.message||data.error_description||'Création impossible');window.rnfClear();status.textContent='Compte créé. Confirmez votre adresse e-mail, puis connectez-vous pour accepter les CGU et accéder à votre espace fidélité.';}catch(err){status.textContent=err.message}finally{button.disabled=false}}
+async function signup(){
+ const form=el('psSignupBox');
+ if(signupBusy||signupPending||!form||form.hidden)return;
+ const email=el('psSignupEmail').value.trim(),password=el('psSignupPassword').value,prenom=el('psSignupFirstName').value.trim(),nom=el('psSignupLastName').value.trim(),status=el('psSignupStatus'),button=el('psSignupSubmit'),back=el('psSignupBack');
+ if(!prenom||!nom||!el('psSignupEmail').checkValidity()||password.length<8){status.textContent='Renseignez votre prénom, votre nom, un e-mail valide et un mot de passe de 8 caractères minimum.';return}
+ signupBusy=true;button.disabled=true;back.disabled=true;status.textContent='Création en cours…';
+ try{
+  const r=await fetch(URL+'/auth/v1/signup?redirect_to='+encodeURIComponent(window.location.origin+'/'),{method:'POST',headers:authHeaders,body:JSON.stringify({email,password,data:{prenom,nom,points_role:'client',rnf_invitation:window.rnfInvitation()}})});
+  const data=await r.json().catch(()=>({}));
+  if(r.status===429)throw Error('Veuillez patienter avant de réessayer.');
+  if(!r.ok)throw Error(data.msg||data.message||data.error_description||'Création impossible. Réessayez.');
+  // A successful submission is not proof of mailbox delivery or email confirmation.
+  // Never authorize from signup: the existing login, MFA and CGU checks remain mandatory.
+  window.rnfClear();
+  for(const id of ['psSignupFirstName','psSignupLastName','psSignupEmail','psSignupPassword'])el(id).value='';
+  status.textContent='';
+  showSignupPending(email);
+ }catch(err){status.textContent=err.message||'Création impossible. Réessayez.'}
+ finally{signupBusy=false;button.disabled=false;back.disabled=false}
+}
+
 
 function install(){const choices=el('authChoices');if(choices){choices.innerHTML='<h1>Bienvenue</h1><p class="intro">Votre fidélité, à portée de main.</p><button type="button" class="auth-choice email" id="psEntryLogin">Me connecter</button><button type="button" class="auth-choice email" id="psEntrySignup" style="background:#f0f7ff;color:#15559b;border:1px solid #d8e6f5">Créer un compte</button><p class="auth-note">Point S Ajaccio · Point S Alata</p>';el('psEntryLogin').onclick=()=>showEmail();el('psEntrySignup').onclick=()=>showSignup();}const note=document.querySelector('#authChoices .auth-note');if(note){note.textContent='Connexion sécurisée avec votre compte Point S.';const links=document.createElement('div');links.innerHTML=window.psLegal.links();note.after(links)}const emailNote=document.querySelector('#authEmailBox .auth-note');if(emailNote)emailNote.textContent='Votre compte doit être autorisé dans Point S.';const intro=document.querySelector('#authEmailBox .intro');if(intro)intro.textContent='Connectez-vous avec votre compte Point S.';
 const input=el('authEmailInput');if(input&&!el('authEmailPassword')){const label=document.createElement('label');label.htmlFor='authEmailPassword';label.textContent='Mot de passe';label.style.display='block';label.style.marginTop='15px';const pw=document.createElement('input');pw.id='authEmailPassword';pw.type='password';pw.autocomplete='current-password';pw.required=true;pw.className='auth-input';pw.placeholder='Votre mot de passe';input.insertAdjacentElement('afterend',label);label.insertAdjacentElement('afterend',pw);pw.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();login()}})}
 const btn=document.querySelector('#authEmailBox button.auth-choice.email');if(btn)btn.textContent='Se connecter';
 installRecovery();
+installSignupPending();
 window.authEnterDemo=()=>showLogin();window.authDemoLogin=login;
 window.authProvider=function(provider){const m=el('authProviderMsg');if(m){m.hidden=false;m.textContent='Connexion '+provider+' non configurée. Utilisez votre adresse e-mail et votre mot de passe.'}};
 const choose=window.chooseRole;window.chooseRole=function(role){if(!session||!allowed[role==='merchant'?'merchant':'client']||(role==='merchant'&&!session.mfaVerified)||(role==='client'&&!session.clientMfaVerified)){showLogin();return}if(role==='client'&&!session.legalAccepted){enterAuthorized('client');return}choose?.(role)};
@@ -5584,7 +5629,7 @@ showLogin();
 setTimeout(function(){initialSplashPending=false;if(recoveryCallback){const callback=recoveryCallback;recoveryCallback=null;beginRecovery(callback);return}restoreSessionAfterRefresh();},2200);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
-window.addEventListener('pageshow',()=>{if(!session&&!recoveryView)showLogin()});
+window.addEventListener('pageshow',()=>{if(!session&&!recoveryView&&!signupPending&&!signupBusy)showLogin()});
 })();
 </script>
 <style id="ps-rpc-style">
