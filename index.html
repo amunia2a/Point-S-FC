@@ -1448,6 +1448,7 @@ window.rnfShare=async()=>{
 <section class="ps-plus-group" aria-labelledby="psPlusAccountHeading">
 <h2 id="psPlusAccountHeading">Mon compte</h2>
 <button class="ps-plus-link" type="button" onclick="window.psOpenMyProfile?.()"><span class="ps-plus-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></span><span>Ma fiche personnelle</span><span class="ps-plus-chevron" aria-hidden="true">›</span></button>
+<button id="ps208InstallEntry" class="ps-plus-link" type="button"><span class="ps-plus-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 7v7m-3.5-3.5h7M10 18h4"/></svg></span><span>Installer l’application</span><span class="ps-plus-chevron" aria-hidden="true">›</span></button>
 <button id="psClientLogoutButton" class="ps-plus-link ps-client-logout" type="button" onclick="window.psClientLogout()"><span class="ps-plus-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5M15 12H3M12 4h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/></svg></span><span>Se déconnecter</span><span class="ps-plus-chevron" aria-hidden="true">›</span></button>
 </section>
 <section class="ps-plus-group" aria-labelledby="psPlusLegalHeading">
@@ -22505,4 +22506,123 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #merchantMode #mc-stats .ps206-review{--ps206-mask:url("data:image/png;base64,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")}
 #merchantMode #mc-stats .ps206-search{--ps206-mask:url("data:image/png;base64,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")}
 </style>
+<style id="ps-v6208-typography-install-style">
+/* V6.208 — titres commerçant : mêmes tailles que les titres de l'accueil de chaque format. */
+@media(max-width:959px){
+ html body #merchantMode.on .mc-view:is(#mc-dashboard,#mc-clients,#mc-clientdetail,#mc-stats,#mc-scan,#mc-rewards,#mc-infos,#mc-info-editor,#mc-offers,#mc-reviews,#mc-appointments,#mc-more) :is(h1,h2,h3,.mc-subtitle,.mcl-page-title,.stats-heading,.stats-box-head>b,.mc-home-heading,.mc-rewards-title,#psV683NextHeading){font-size:16px!important;line-height:1.25!important;letter-spacing:-.15px!important}
+ html body #ps205MerchantProfile h2{font-size:16px!important;line-height:1.25!important;letter-spacing:-.15px!important}
+}
+@media(min-width:960px){
+ html body #merchantMode.on .mc-view:is(#mc-dashboard,#mc-clients,#mc-clientdetail,#mc-stats,#mc-scan,#mc-rewards,#mc-infos,#mc-info-editor,#mc-offers,#mc-reviews,#mc-appointments,#mc-more) :is(h1,h2,h3,.mc-subtitle,.mcl-page-title,.stats-heading,.stats-box-head>b,.mc-home-heading,.mc-rewards-title,#psV683NextHeading){font-size:19px!important;line-height:1.25!important}
+ html body #ps205MerchantProfile h2{font-size:19px!important;line-height:1.25!important}
+}
+#ps208InstallGuide{box-sizing:border-box;width:min(calc(100% - 32px),420px);max-width:420px;max-height:calc(100dvh - 34px);padding:21px 20px;margin:auto;border:1px solid #d5e4f6;border-radius:24px;color:#183e79;background:white;font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,-apple-system,sans-serif;box-shadow:0 12px 45px #14396138;overflow:auto;overscroll-behavior:contain;text-align:left}
+#ps208InstallGuide:not([open]){display:none!important}
+#ps208InstallGuide::backdrop{background:#17385c99}
+#ps208InstallGuide .ps208-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+#ps208InstallGuide .ps208-brand{flex:1;min-width:0}
+#ps208InstallGuide .ps208-logo{display:block;width:min(100%,185px);height:auto;max-height:57px;object-fit:contain;object-position:left center;margin:3px 0 15px}
+#ps208InstallGuide .ps208-close{flex:0 0 40px;width:40px;height:40px;border:0;border-radius:50%;color:#18549a;background:#e8f2ff;font-size:26px;line-height:1;padding:0;cursor:pointer}
+#ps208InstallGuide h2{font-size:21px;line-height:1.2;font-weight:850;margin:4px 0 8px;color:#173e78;letter-spacing:-.3px}
+#ps208InstallGuide p{color:#627891;font-size:14px;line-height:1.45;margin:0 0 14px}
+#ps208InstallGuide .ps208-device{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:750;color:#18549a;margin:15px 0 10px}
+#ps208InstallGuide .ps208-steps{display:grid;gap:9px;list-style:none;padding:0;margin:0 0 15px}
+#ps208InstallGuide .ps208-step{display:flex;align-items:center;gap:11px;padding:10px;border:1px solid #d8e5f6;border-radius:14px;background:#f5f9fe;min-height:56px}
+#ps208InstallGuide .ps208-glyph{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border-radius:50%;background:#e8f2ff;color:#18549a}
+#ps208InstallGuide .ps208-glyph svg{width:24px;height:24px}
+#ps208InstallGuide .ps208-step:last-child .ps208-glyph{background:#e4f6e8;color:#16834a}
+#ps208InstallGuide .ps208-step span:last-child{font-size:13px;line-height:1.4;color:#173e78}
+#ps208InstallGuide .ps208-step strong{font-weight:800}
+#ps208InstallGuide .ps208-ok{width:100%;min-height:47px;border:0;background:#07539b;color:white;border-radius:13px;font-family:inherit;font-weight:800;font-size:15px;padding:12px;cursor:pointer}
+#ps208InstallGuide button:focus-visible{outline:2px solid #159b5c;outline-offset:3px}
+#ps208InstallGuide .ps208-foot{font-size:12px;margin:12px 0 0;text-align:center}
+</style>
+<script id="ps-v6208-install-guide">
+/* V6.208 — guide d'ajout à l'écran d'accueil, exclusivement après authentification client. */
+(()=>{
+'use strict';
+const KEY='ps208_install_guide_seen', $=id=>document.getElementById(id);
+let authorized=false, timer=0, shownTransient=false, dialog=null;
+const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
+function device(){
+ const ua=navigator.userAgent||'';
+ if(/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return 'ios';
+ if(/Android/i.test(ua))return 'android';
+ return 'other';
+}
+function seen(){try{return shownTransient||localStorage.getItem(KEY)==='1'}catch(_){return shownTransient}}
+function remember(){shownTransient=true;try{localStorage.setItem(KEY,'1')}catch(_){}}
+function eligible(){return authorized&&document.body.classList.contains('ps-client-authorized')&&!$('merchantMode')?.classList.contains('on')&&!!$('authLogin')?.hidden&&!$('roleChoice')?.classList.contains('on')}
+function free(){
+ return !document.querySelector('dialog[open]')&&!document.documentElement.classList.contains('ps-profile-open')&&!document.querySelector('.pageview.active')&&!document.querySelector('.veil.show')&&!document.hidden;
+}
+const glyphs={
+ browser:'<circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.2 5.4-5.4 2.2 2.2-5.4z"/>',
+ share:'<path d="M12 16V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2"/>',
+ menu:'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
+ home:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8m-4-4h8"/>',
+ check:'<path d="m5 12 4 4 10-10"/>',
+ phone:'<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10 18h4"/>'
+};
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+glyphs[k]+'</svg>';
+const step=(k,copy)=>'<li class="ps208-step"><span class="ps208-glyph">'+icon(k)+'</span><span>'+copy+'</span></li>';
+function instructions(os){
+ if(os==='ios')return {label:'Sur iPhone ou iPad',steps:[
+  ['browser','Ouvrez Point S Fidélité dans <strong>Safari</strong>.'],
+  ['share','Touchez <strong>Partager</strong> (ou le menu de la page, puis Partager).'],
+  ['home','Choisissez <strong>Sur l’écran d’accueil</strong>. Si l’option manque, utilisez « Modifier les actions ».'],
+  ['check','Activez <strong>Ouvrir comme app web</strong> si proposé, puis touchez <strong>Ajouter</strong>.']
+ ]};
+ if(os==='android')return {label:'Sur Android',steps:[
+  ['browser','Ouvrez Point S Fidélité dans <strong>Chrome</strong>.'],
+  ['menu','Touchez le menu <strong>⋮</strong> à droite de la barre d’adresse.'],
+  ['home','Choisissez <strong>Installer et créer un raccourci</strong> ou <strong>Ajouter à l’écran d’accueil</strong>.'],
+  ['check','Confirmez l’ajout ou l’installation.']
+ ]};
+ return {label:'Sur votre téléphone',steps:[
+  ['phone','Ouvrez <strong>pointsfc.vercel.app</strong> sur votre téléphone.'],
+  ['browser','Sur iPhone, utilisez Safari et le menu Partager. Sur Android, utilisez le menu de Chrome.'],
+  ['home','Choisissez l’ajout à l’écran d’accueil ou l’installation, puis confirmez.']
+ ]};
+}
+function ensure(){
+ if(dialog)return dialog;
+ dialog=document.createElement('dialog');dialog.id='ps208InstallGuide';dialog.setAttribute('aria-labelledby','ps208InstallTitle');
+ dialog.innerHTML='<div class="ps208-head"><div class="ps208-brand"></div><button type="button" class="ps208-close" aria-label="Fermer">×</button></div><h2 id="ps208InstallTitle">Point S Fidélité sur votre téléphone</h2><p>Retrouvez votre carte, vos points et vos avantages directement depuis votre écran d’accueil.</p><div class="ps208-device"></div><ol class="ps208-steps"></ol><button type="button" class="ps208-ok">J’ai compris</button><p class="ps208-foot">Vous pouvez retrouver ce guide dans Plus → Mon compte.</p>';
+ // Reuse the approved RNF / Point S identity already embedded in this application.
+ const original=document.querySelector('#authLogin .auth-official-logo');
+ if(original?.src){const img=document.createElement('img');img.className='ps208-logo';img.src=original.src;img.alt='Groupe RNF et Point S';dialog.querySelector('.ps208-brand').append(img)}
+ const dismiss=()=>{remember();if(dialog.open)dialog.close()};
+ dialog.querySelector('.ps208-close').addEventListener('click',dismiss);
+ dialog.querySelector('.ps208-ok').addEventListener('click',dismiss);
+ dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss()});
+ document.body.append(dialog);return dialog
+}
+function show(manual=false){
+ if(!eligible()||(!manual&&(seen()||standalone()||device()==='other'||!free())))return false;
+ if(document.querySelector('dialog[open]'))return false;
+ const d=ensure(),info=instructions(device());
+ if(d.open)return true;
+ d.querySelector('.ps208-device').textContent=info.label;
+ d.querySelector('.ps208-steps').innerHTML=info.steps.map(([k,t])=>step(k,t)).join('');
+ try{d.showModal();remember();return true}catch(_){return false}
+}
+function schedule(){
+ clearTimeout(timer);
+ if(!authorized||seen()||standalone()||device()==='other')return;
+ let retries=0;
+ const attempt=()=>{if(!authorized||seen()||standalone())return;if(show())return;if(++retries<12)timer=setTimeout(attempt,650)};
+ timer=setTimeout(attempt,850)
+}
+window.addEventListener('ps-auth-session',e=>{
+ authorized=!!(e.detail?.token&&!e.detail?.merchant);
+ clearTimeout(timer);
+ if(!authorized){if(dialog?.open)dialog.close();return}
+ schedule();
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule()});
+window.addEventListener('focus',schedule);
+$('ps208InstallEntry')?.addEventListener('click',()=>show(true));
+})();
+</script>
 </body></html>
