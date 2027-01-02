@@ -15684,6 +15684,12 @@ function renderDocument(){
  for(const [heading,body] of docs[view]){
   const h=document.createElement('h3'),p=document.createElement('p');h.textContent=heading;p.textContent=body;area.append(h,p);
  }
+ // Crédit visuel informatif : n’altère pas les clauses ni la version contractuelle enregistrée.
+ if(view==='terms'){
+  const h=document.createElement('h3'),p=document.createElement('p'),a=document.createElement('a');
+  h.textContent='Crédits visuels';p.append('Certaines icônes de l’application proviennent de la collection Parakeet Line de ');
+  a.href='https://icons8.com/';a.target='_blank';a.rel='noopener noreferrer';a.textContent='Icons8';p.append(a,'.');area.append(h,p);
+ }
  area.scrollTop=0;q('.ps-legal-version').textContent='Version '+docs.version;
 }
 function status(s){q('.ps-legal-status').textContent=s}
@@ -19855,7 +19861,7 @@ async function renderClient(){
   }
 }
 window.addEventListener('ps-auth-session',e=>{mobile201.reset();load177++;roles177=null;window.psRdvCalendarState=null;if($('ps108Cancel'))$('ps108Cancel').click();merchantToken=e.detail?.merchant?e.detail.token:null;clientToken=!e.detail?.merchant?e.detail?.token:null;mount();if(clientToken){setTimeout(renderClient,120);setTimeout(renderClient,950);setTimeout(renderClient,2400);}if(merchantToken&&$('mc-appointments')?.classList.contains('active'))open()});
-/* V6.202 — accueil commerçant mobile compact, lecture seule des indicateurs. */
+/* V6.204 — carrousel d’activité, cartes harmonisées, indicateurs en lecture seule. */
 const home202=(()=>{
  const media=matchMedia('(max-width:959px)');
  const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -19864,6 +19870,7 @@ const home202=(()=>{
  const clean=s=>String(s||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const icon=k=>'<span class="p203-glyph p203-'+k+'" aria-hidden="true"></span>';
  const bubble=(k,tone)=>'<span class="p202-icon '+tone+'">'+icon(k)+'</span>';
+ const metricCount=6;
  const stat=(k,tone,n,l)=>'<div class="p202-stat">'+bubble(k,tone)+'<strong data-p202-count="'+n+'">—</strong><span>'+l+'</span></div>';
  const card=(k,tone,act,l)=>'<button type="button" class="p202-card" data-p202-action="'+act+'">'+bubble(k,tone)+'<span>'+l+'</span></button>';
  const active=()=>media.matches&&$('merchantMode')?.classList.contains('on')&&$('mc-dashboard')?.classList.contains('active');
@@ -19875,19 +19882,27 @@ const home202=(()=>{
  }
  function setValues(vals){
   if(!root?.isConnected)return;
-  for(let i=0;i<3;i++){const e=root.querySelector('[data-p202-count="'+i+'"]');const v=vals[i];const t=Number.isSafeInteger(v)&&v>=0?v.toLocaleString('fr-FR'):'—';if(e.textContent!==t)e.textContent=t}
+  for(let i=0;i<metricCount;i++){const e=root.querySelector('[data-p202-count="'+i+'"]');const v=vals[i];const t=Number.isSafeInteger(v)&&v>=0?v.toLocaleString('fr-FR'):'—';if(e.textContent!==t)e.textContent=t}
  }
  function getRoot(){
   if(!media.matches)return null;
   const dash=$('mc-dashboard');if(!dash)return null;
   if(root?.isConnected&&root.parentElement===dash)return root;
   root=document.createElement('section');root.id='psHome202';
-  root.innerHTML='<h1 class="p202-title">'+icon('chart')+'Activité du garage</h1>'+
-   '<div class="p202-stats" aria-label="Activité du garage sélectionné">'+stat('users','blue',0,'Clients fidélité')+stat('car','green',1,'Passages du jour')+stat('gift','purple',2,'Récompenses du jour')+'</div>'+
+  root.innerHTML='<h1 class="p202-title">Activité du garage</h1>'+
+   '<div class="p202-stats" id="ps204Activity" role="region" aria-label="Indicateurs du garage sélectionné — défilement horizontal" tabindex="0">'+stat('users','blue',0,'Clients fidélité')+stat('car','green',1,'Passages du jour')+stat('gift','purple',2,'Récompenses du jour')+stat('calendar','teal',3,'Rendez-vous du jour')+stat('star','amber',4,'Points attribués du jour')+stat('search','blue',5,'Nouveaux comptes du jour')+'</div>'+
+   '<div class="p204-dots" role="group" aria-label="Pages des indicateurs">'+[0,1,2].map((n)=>'<button type="button" class="p204-dot" aria-label="Afficher les indicateurs, page '+(n+1)+' sur 3" aria-controls="ps204Activity" aria-current="'+(n===0?'true':'false')+'" data-p204-page="'+n+'"><span></span></button>').join('')+'</div>'+
    '<div class="p202-feedback"><p class="p202-status" role="status" hidden></p><button type="button" class="p202-retry" hidden>Actualiser</button></div>'+
    '<h2>Actions rapides</h2><div class="p202-grid">'+card('new','green','new','Nouveau rendez-vous')+card('search','purple','clients','Rechercher un client')+'</div>'+
-   '<h2>Fonctionnalités</h2><div class="p202-grid">'+card('star','green','rewards','Fidélité')+card('news','blue','infos','Actus')+card('calendar','teal','appointments','Rendez-vous')+card('chat','amber','reviews','Avis Google')+'</div><p class="p203-credit">Icônes : <a href="https://icons8.com/" target="_blank" rel="noopener noreferrer">Icons8</a></p>';
+   '<h2>Fonctionnalités</h2><div class="p202-grid">'+card('star','green','rewards','Fidélité')+card('news','blue','infos','Actus')+card('calendar','teal','appointments','Rendez-vous')+card('chat','amber','reviews','Avis Google')+'</div>';
   root.addEventListener('click',action);
+  const strip=root.querySelector('.p202-stats');
+  const dots=Array.from(root.querySelectorAll('.p204-dot'));
+  const position=n=>Math.min(Math.max(0,strip.scrollWidth-strip.clientWidth),Math.max(0,strip.children[n*2].offsetLeft-strip.children[0].offsetLeft));
+  const sync=()=>{const positions=dots.map((_,n)=>position(n));let page=0;positions.forEach((v,n)=>{if(Math.abs(strip.scrollLeft-v)<Math.abs(strip.scrollLeft-positions[page]))page=n});dots.forEach((b,n)=>b.setAttribute('aria-current',String(n===page)))};
+  strip.addEventListener('scroll',sync,{passive:true});
+  dots.forEach((b,n)=>b.addEventListener('click',()=>strip.scrollTo({left:position(n),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})));
+  if(typeof ResizeObserver==='function')new ResizeObserver(sync).observe(strip);
   root.querySelector('.p202-retry').onclick=()=>refresh(true);
   dash.prepend(root);dash.classList.add('ps202-ready');last=0;scope='';return root
  }
@@ -19917,11 +19932,20 @@ const home202=(()=>{
   if(!match||!Number.isSafeInteger(Number(match[1])))throw Error('Nombre indisponible');
   return Number(match[1])
  }
+ async function sumPoints(t,path){
+  let total=0;
+  for(let offset=0;;offset+=400){
+   const rows=await api(t,path+'&order=id.asc&limit=400&offset='+offset);
+   if(!Array.isArray(rows))throw Error('Indicateur inaccessible');
+   for(const row of rows){const n=Number(row.variation_points);if(!Number.isSafeInteger(n)||n<=0)throw Error('Nombre indisponible');total+=n;if(!Number.isSafeInteger(total))throw Error('Nombre indisponible')}
+   if(rows.length<400)return total;
+  }
+ }
  async function refresh(force=false){
   if(!active()||!getRoot())return;
   const place=currentGarage(),d=day(),key=place+'|'+d,t=merchantToken;
-  if(!t||!place){if(scope||busy){epoch++;scope='';busy=false;last=0}setValues([null,null,null]);setStatus(!t?'Connexion commerçant requise.':'Sélectionnez un garage.');return}
-  if(key!==scope){epoch++;scope=key;busy=false;last=0;setValues([null,null,null]);setStatus('Chargement…')}
+  if(!t||!place){if(scope||busy){epoch++;scope='';busy=false;last=0}setValues(Array(metricCount).fill(null));setStatus(!t?'Connexion commerçant requise.':'Sélectionnez un garage.');return}
+  if(key!==scope){epoch++;scope=key;busy=false;last=0;setValues(Array(metricCount).fill(null));setStatus('Chargement…')}
   if(busy||(!force&&Date.now()-last<60000))return;
   const run=++epoch;busy=true;
   const current=()=>run===epoch&&t===merchantToken&&place===currentGarage()&&d===day()&&active();
@@ -19935,16 +19959,26 @@ const home202=(()=>{
    const results=await Promise.allSettled([
     count(t,'comptes_fidelite?select=id&garage_id=eq.'+g),
     count(t,'visites_fidelite?select=client_id&garage_id=eq.'+g+'&date_visite=eq.'+d),
-    count(t,'operations_fidelite?select=id,comptes_fidelite!inner(garage_id)&comptes_fidelite.garage_id=eq.'+g+'&type_operation=eq.recompense&created_at=gte.'+from+'&created_at=lt.'+to)
+    count(t,'operations_fidelite?select=id,comptes_fidelite!inner(garage_id)&comptes_fidelite.garage_id=eq.'+g+'&type_operation=eq.recompense&created_at=gte.'+from+'&created_at=lt.'+to),
+    count(t,'rendez_vous_fidelite?select=id&garage_id=eq.'+g+'&supprime_le=is.null&immobilise=eq.false&statut=neq.annule&debut=lt.'+to+'&fin=gt.'+from),
+    sumPoints(t,'operations_fidelite?select=variation_points,comptes_fidelite!inner(garage_id)&comptes_fidelite.garage_id=eq.'+g+'&type_operation=eq.ajout&variation_points=gt.0&created_at=gte.'+from+'&created_at=lt.'+to),
+    count(t,'comptes_fidelite?select=id&garage_id=eq.'+g+'&created_at=gte.'+from+'&created_at=lt.'+to)
    ]);
    if(!current())return;
    setValues(results.map(r=>r.status==='fulfilled'?r.value:null));setStatus(results.some(r=>r.status!=='fulfilled')?'Certains indicateurs sont indisponibles.':'',results.some(r=>r.status!=='fulfilled'));
-  }catch(err){if(current()){setValues([null,null,null]);setStatus('Indicateurs indisponibles.',true)}}
+  }catch(err){if(current()){setValues(Array(metricCount).fill(null));setStatus('Indicateurs indisponibles.',true)}}
   finally{if(run===epoch){busy=false;last=current()?Date.now():0}}
  }
- function reset(){epoch++;navRun++;scope='';busy=false;last=0;setValues([null,null,null]);setStatus('');schedule()}
+ function reset(){epoch++;navRun++;scope='';busy=false;last=0;setValues(Array(metricCount).fill(null));setStatus('');schedule()}
+ function ensureLegal(){
+  if(!media.matches)return;
+  const nav=$('merchantMode')?.querySelector?.('nav.mc-swipe-menu');if(!nav||nav.querySelector('.p204-legal-entry'))return;
+  const btn=document.createElement('button');btn.type='button';btn.className='p204-legal-entry';btn.textContent='Informations légales';
+  btn.addEventListener('click',e=>{e.stopPropagation();window.psLegal?.view('terms')});
+  nav.appendChild(btn)
+ }
  function schedule(){
-  if(frame)return;frame=requestAnimationFrame(()=>{frame=0;if(!active()){if(busy){epoch++;busy=false;last=0}return}getRoot();const label=$('merchantMode')?.querySelector?.('.rnf-mobile-actions .points > span:last-child');if(label&&label.textContent!=='Ajouter des points')label.textContent='Ajouter des points';refresh()});
+  if(frame)return;frame=requestAnimationFrame(()=>{frame=0;ensureLegal();if(!active()){if(busy){epoch++;busy=false;last=0}return}getRoot();const label=$('merchantMode')?.querySelector?.('.rnf-mobile-actions .points > span:last-child');if(label&&label.textContent!=='Ajouter des points')label.textContent='Ajouter des points';refresh()});
  }
  function boot(){
   const m=$('merchantMode');if(!m)return;
@@ -22142,6 +22176,51 @@ html body #merchantMode.on .mc-wrap:has(#mc-appointments.active #pit179){max-wid
  html body #merchantMode.on:has(#mc-dashboard.active.ps202-ready) .rnf-mobile-actions .points .p203-dock-icon{background:rgba(255,255,255,.13)!important}
  html body #merchantMode.on:has(#mc-dashboard.active.ps202-ready) .rnf-mobile-actions .p203-dock-icon .p203-glyph{width:22px;height:22px;flex-basis:22px}
  @media(max-width:360px){#merchantMode #psHome202 .p202-icon .p203-glyph{width:22px;height:22px}}
+}
+</style>
+<style id="ps-v6204-home-carousel">
+/* V6.204 — maquette mobile validée, trois rangées de cartes égales, défilement natif. */
+#psLegalDialog article a{color:#073b94;text-decoration:underline;text-underline-offset:2px}
+#psLegalDialog article a:focus-visible{outline:2px solid #159b5c;outline-offset:3px}
+@media(min-width:960px){#merchantMode .p204-legal-entry{display:none!important}}
+@media(max-width:959px){
+ #psHome202 .p202-title,#psHome202 h2{color:var(--p202-navy)!important;font-size:16px!important;font-weight:800!important;line-height:1.25!important;letter-spacing:-.15px!important;text-align:left!important}
+ #psHome202 .p202-title{display:block!important;margin:4px 0 12px!important}
+ #psHome202 h2{margin:15px 0 9px!important}
+ #psHome202 .p202-stats{
+  position:relative;display:flex;gap:8px;align-items:stretch;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;
+  -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none;background:transparent;border:0;border-radius:0;padding:0;box-shadow:none;
+ }
+ #psHome202 .p202-stats::-webkit-scrollbar{display:none}
+ #psHome202 .p202-stat,#psHome202 .p202-stat+.p202-stat{
+  flex:0 0 38%;min-width:116px;max-width:180px;min-height:124px;padding:10px 6px 11px;gap:6px;justify-content:flex-start;
+  background:#fff;border:1px solid var(--p202-border);border-radius:16px;box-shadow:none;scroll-snap-align:start;
+ }
+ #psHome202 .p202-stat .p202-icon{width:42px;height:42px;flex:0 0 42px}
+ #psHome202 .p202-stat strong{font-size:clamp(23px,6.1vw,28px)!important}
+ #psHome202 .p202-stat>span:last-child{font-size:11px!important;min-height:26px;font-weight:750;line-height:1.2}
+ #psHome202 .p204-dots{display:flex;align-items:center;justify-content:center;gap:0;margin:0 auto -2px;height:22px}
+ #psHome202 .p204-dot{width:20px!important;height:22px!important;min-width:20px!important;min-height:22px!important;padding:0!important;margin:0!important;display:grid!important;place-items:center!important;border:0!important;box-shadow:none!important;background:transparent!important;cursor:pointer}
+ #psHome202 .p204-dot span{display:block;width:6px;height:6px;border-radius:50%;background:#c1d6ed}
+ #psHome202 .p204-dot[aria-current="true"] span{background:#185294}
+ #psHome202 .p204-dot:focus-visible,#psHome202 .p202-stats:focus-visible{outline:2px solid #327ac0;outline-offset:2px}
+ #psHome202 .p202-grid{gap:8px}
+ #psHome202 .p202-card{
+  height:92px!important;min-height:92px!important;max-height:none!important;
+  flex-direction:column!important;justify-content:center!important;align-items:center!important;gap:6px!important;padding:6px 7px!important;
+  text-align:center!important;font-size:13px!important;font-weight:800!important;line-height:1.15!important;
+ }
+ #psHome202 .p202-card .p202-icon{width:42px;height:42px;flex:0 0 42px}
+ #psHome202 .p202-card>span:last-child{display:block;max-width:100%;min-height:28px;display:grid;place-items:center;overflow-wrap:normal}
+ html body #merchantMode.on:has(#mc-dashboard.active.ps202-ready) .mc-wrap{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))!important}
+ html body #merchantMode.on:has(#mc-dashboard.active.ps202-ready) .rnf-mobile-actions button{min-height:66px!important;height:66px!important;max-height:none!important;padding:8px!important;gap:8px!important}
+ html body #merchantMode.on:has(#mc-dashboard.active.ps202-ready) .rnf-mobile-actions .p203-dock-icon{width:36px!important;height:36px!important;flex-basis:36px!important}
+ html body #merchantMode.on .mc-wrap > nav.mc-swipe-menu > button.p204-legal-entry{flex:0 0 auto!important;white-space:nowrap!important;width:auto!important;min-width:max-content!important}
+ @media(max-width:360px){
+  #psHome202 .p202-card{font-size:12px!important;padding:7px 5px!important}
+  #psHome202 .p202-stat{min-width:108px;padding-inline:4px}
+  #psHome202 .p202-stat .p202-icon,#psHome202 .p202-card .p202-icon{width:39px;height:39px;flex-basis:39px}
+ }
 }
 </style>
 </body></html>
