@@ -17358,7 +17358,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  function ensure(){
   const header=document.querySelector('#merchantMode .mc-client-header');if(!header)return;
   let identity=header.querySelector('.rnf-identity');
-  if(!identity){identity=document.createElement('div');identity.className='rnf-identity';identity.innerHTML='<span class="rnf-face" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.6"/><path d="M4.8 21v-2.1a7.2 7.2 0 0 1 14.4 0V21"/></svg></span><span class="rnf-hello"><span>Bonjour</span><strong>Virginie</strong></span>';header.prepend(identity)}
+  if(!identity){identity=document.createElement('button');identity.type='button';identity.className='rnf-identity';identity.setAttribute('aria-label','Ouvrir mon profil commerçant');identity.innerHTML='<span class="rnf-face" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.6"/><path d="M4.8 21v-2.1a7.2 7.2 0 0 1 14.4 0V21"/></svg></span><span class="rnf-hello"><span>Bonjour</span><strong>Mon compte</strong></span>';header.prepend(identity)}
  }
  function init(){ensure();const header=document.querySelector('#merchantMode .mc-client-header');if(header){new MutationObserver(()=>{if(!header.querySelector('.rnf-identity'))ensure()}).observe(header,{childList:true});}}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();window.addEventListener('load',ensure);
@@ -21087,13 +21087,16 @@ let ctx=null, epoch=0, name='', photo=null, busy=false;
 const headers=c=>({apikey:KEY,Authorization:'Bearer '+c.token});
 async function req(c,path,opts={}){const r=await fetch(BASE+path,{...opts,headers:{...headers(c),...opts.headers},cache:'no-store'});if(!r.ok)throw Error('Supabase HTTP '+r.status);return r}
 function valid(c){if(!c||c!==ctx||!c.uid||!c.ready)throw Error('Profil indisponible, reconnectez-vous.');}
-function paint(){document.querySelectorAll('#merchantMode #ps642Header .ps642-hello strong,#merchantMode .mc-client-header .mc-greeting strong,#merchantMode .mc-client-header .ch-copy strong').forEach(e=>{if(e.textContent!==(name||'Mon compte'))e.textContent=name||'Mon compte'});}
-function avatar(url){if(photo)URL.revokeObjectURL(photo);photo=url;window.dispatchEvent(new CustomEvent('ps139-avatar',{detail:url}));}
+function snapshot(){return {connected:!!ctx,ready:!!ctx?.ready,name,photo,error:ctx?.error||''}}
+window.ps139MerchantProfile=snapshot;
+function notify(){window.dispatchEvent(new CustomEvent('ps139-profile',{detail:snapshot()}));}
+function paint(){document.querySelectorAll('#merchantMode #ps642Header .ps642-hello strong,#merchantMode .mc-client-header .mc-greeting strong,#merchantMode .mc-client-header .ch-copy strong,#merchantMode .mc-client-header .rnf-hello strong').forEach(e=>{if(e.textContent!==(name||'Mon compte'))e.textContent=name||'Mon compte'});notify();}
+function avatar(url){if(photo)URL.revokeObjectURL(photo);photo=url;window.dispatchEvent(new CustomEvent('ps139-avatar',{detail:url}));notify();}
 window.ps139MerchantName=()=>name;
 async function write(c,fields){valid(c);const r=await req(c,'/rest/v1/profils_commercants?on_conflict=auth_user_id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify({auth_user_id:c.uid,...fields,updated_at:new Date().toISOString()})});const rows=await r.json();valid(c);if(rows.length!==1)throw Error('Profil non enregistré');}
 window.ps139SaveName=async value=>{const c=ctx;valid(c);await write(c,{prenom:value||null});name=value;paint();};
 window.ps139SaveAvatar=async file=>{const c=ctx;valid(c);if(busy)throw Error('Enregistrement déjà en cours');const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];if(!ext||file.size>3*1024*1024)throw Error('Choisissez une image JPEG, PNG ou WebP de 3 Mo maximum.');busy=true;const path=c.uid+'/'+crypto.randomUUID()+'.'+ext;try{await req(c,'/storage/v1/object/avatars-commercants/'+path,{method:'POST',headers:{'Content-Type':file.type},body:file});await write(c,{avatar_path:path});const old=c.path;c.path=path;avatar(URL.createObjectURL(file));if(old&&old.startsWith(c.uid+'/'))try{await req(c,'/storage/v1/object/avatars-commercants',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[old]})})}catch(e){console.warn('Ancienne photo non supprimée',e)} }finally{if(ctx===c)busy=false}};
-window.addEventListener('ps-auth-session',async e=>{const n=++epoch;ctx=null;busy=false;name='';avatar(null);paint();if(!e.detail?.merchant||!e.detail.token)return;const c={token:e.detail.token,ready:false};ctx=c;try{const u=await (await req(c,'/auth/v1/user')).json();if(n!==epoch)return;c.uid=u.id;const rows=await (await req(c,'/rest/v1/profils_commercants?select=prenom,avatar_path&auth_user_id=eq.'+encodeURIComponent(c.uid))).json();if(n!==epoch)return;c.ready=true;name=rows[0]?.prenom||'';c.path=rows[0]?.avatar_path||null;paint();if(c.path&&c.path.startsWith(c.uid+'/')){const r=await req(c,'/storage/v1/object/authenticated/avatars-commercants/'+c.path.split('/').map(encodeURIComponent).join('/'));const blob=await r.blob();if(n===epoch)avatar(URL.createObjectURL(blob));}}catch(err){if(n===epoch)console.warn('Profil commerçant :',err.message)}});
+window.addEventListener('ps-auth-session',async e=>{const n=++epoch;ctx=null;busy=false;name='';avatar(null);paint();if(!e.detail?.merchant||!e.detail.token)return;const c={token:e.detail.token,ready:false};ctx=c;notify();try{const u=await (await req(c,'/auth/v1/user')).json();if(n!==epoch)return;c.uid=u.id;const rows=await (await req(c,'/rest/v1/profils_commercants?select=prenom,avatar_path&auth_user_id=eq.'+encodeURIComponent(c.uid))).json();if(n!==epoch)return;c.ready=true;name=rows[0]?.prenom||'';c.path=rows[0]?.avatar_path||null;paint();if(c.path&&c.path.startsWith(c.uid+'/')){const path=c.path;const r=await req(c,'/storage/v1/object/authenticated/avatars-commercants/'+path.split('/').map(encodeURIComponent).join('/'));const blob=await r.blob();if(n===epoch&&c.path===path)avatar(URL.createObjectURL(blob));}}catch(err){if(n===epoch){c.error=c.ready?'Photo actuelle indisponible.':'Profil indisponible, reconnectez-vous.';notify();console.warn('Profil commerçant :',err.message)}}});
 })();
 </script><style id="ps-v6140-desktop-clients">
 @media (min-width:960px){
@@ -22223,4 +22226,132 @@ html body #merchantMode.on .mc-wrap:has(#mc-appointments.active #pit179){max-wid
  }
 }
 </style>
+<style id="ps-v6205-mobile-merchant-profile-style">
+/* V6.205 — même identité visuelle, véritable bouton de profil mobile. */
+@media(max-width:959px){
+ html body #merchantMode.on .mc-client-header button.rnf-identity{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;width:auto!important;min-height:44px!important;height:auto!important;border-radius:12px!important;text-align:left!important;font:inherit!important;cursor:pointer!important;pointer-events:auto!important}
+ html body #merchantMode.on .mc-client-header button.rnf-identity:focus-visible{outline:2px solid #185ca8;outline-offset:3px}
+ #merchantMode .rnf-face{position:relative;overflow:hidden}
+ #merchantMode .rnf-face img.ps205-picture{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:cover;border-radius:50%}
+ html body #merchantMode.on .mc-client-header .rnf-face.ps205-has-photo::before{display:none!important}
+}
+#ps205MerchantProfile{box-sizing:border-box;width:min(calc(100% - 32px),420px);max-height:calc(100dvh - 40px);padding:21px;margin:auto;border:1px solid #d5e4f6;border-radius:24px;color:#183e79;background:white;font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,-apple-system,sans-serif;box-shadow:0 12px 45px #14396138;overflow:auto;text-align:left}
+#ps205MerchantProfile:not([open]){display:none!important}
+#ps205MerchantProfile::backdrop{background:#17385c77}
+#ps205MerchantProfile .ps205-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 20px;gap:12px}
+#ps205MerchantProfile h2{color:#183e79;margin:0;font-size:21px;font-weight:800}
+#ps205MerchantProfile button{font-family:inherit;cursor:pointer;font-weight:750}
+#ps205MerchantProfile button:disabled{opacity:.55;cursor:not-allowed}
+#ps205MerchantProfile .ps205-close{border:0;border-radius:50%;width:40px;height:40px;background:#e8f2ff;color:#18549a;font-size:26px;line-height:1;padding:0;flex:0 0 40px}
+#ps205MerchantProfile .ps205-person{display:flex;align-items:center;flex-direction:column;text-align:center;gap:6px;margin-bottom:20px}
+#ps205MerchantProfile .ps205-avatar{width:88px;height:88px;border-radius:50%;background:#e8f2ff;color:#18549a;display:grid;place-items:center;position:relative;overflow:hidden}
+#ps205MerchantProfile .ps205-avatar svg{width:47px;height:47px}
+#ps205MerchantProfile .ps205-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#ps205MerchantProfile .ps205-avatar.ps205-has-photo svg{display:none}
+#ps205MerchantProfile .ps205-display{font-size:19px;color:#183e79;margin-top:3px}
+#ps205MerchantProfile .ps205-person p{margin:0 0 7px;font-size:13px;color:#627891}
+#ps205MerchantProfile .ps205-pick{background:#e8f2ff;color:#18549a;border:0;border-radius:12px;padding:12px 16px;min-height:44px;font-size:14px}
+#ps205MerchantProfile .ps205-form{display:grid;gap:12px}
+#ps205MerchantProfile .ps205-form label{display:grid;gap:8px;font-size:14px;font-weight:700;color:#183e79}
+#ps205MerchantProfile .ps205-name{box-sizing:border-box;width:100%;border:1px solid #d0dff2;border-radius:12px;color:#183e79;background:#f5f8fc;padding:12px;font:inherit;font-size:16px;min-height:48px}
+#ps205MerchantProfile .ps205-save{display:block;width:100%;padding:13px;border:0;border-radius:12px;background:#159b5c;color:white;font-size:15px;min-height:48px}
+#ps205MerchantProfile .ps205-status,#ps205MerchantProfile .ps205-load{min-height:0;margin:12px 0 0;line-height:1.4;font-size:13px;color:#246b47;text-align:center}
+#ps205MerchantProfile .ps205-status:empty{display:none}
+#ps205MerchantProfile .ps205-load{color:#627891}
+#ps205MerchantProfile .ps205-status.ps205-error{color:#a33030}
+#ps205MerchantProfile [hidden]{display:none!important}
+</style>
+<script id="ps-v6205-mobile-merchant-profile">
+/* V6.205 — profil commerçant mobile, réutilisation de la persistance sécurisée ps139. */
+(()=>{
+'use strict';
+const media=matchMedia('(max-width:959px)'),$=id=>document.getElementById(id);
+const state=()=>window.ps139MerchantProfile?.()||{connected:false,ready:false,name:'',photo:null,error:''};
+const active=()=>media.matches&&$('merchantMode')?.classList.contains('on')&&state().connected;
+let modal=null,busy=false,epoch=0,frame=0,previous=null;
+const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c0-4.5 3.4-8 7.5-8s7.5 3.5 7.5 8"/></svg>';
+function photoIn(holder,url){
+ if(!holder)return;
+ let img=holder.querySelector('img.ps205-picture');
+ if(url){if(!img){img=document.createElement('img');img.className='ps205-picture';img.alt='';holder.appendChild(img)}if(img.getAttribute('src')!==url)img.src=url;holder.classList.add('ps205-has-photo')}
+ else{img?.remove();holder.classList.remove('ps205-has-photo')}
+}
+function paint(){
+ const s=state();
+ if(media.matches){
+  const id=$('merchantMode')?.querySelector('.mc-client-header .rnf-identity');
+  if(id){const strong=id.querySelector('.rnf-hello strong'),label=s.name||'Mon compte';if(strong&&strong.textContent!==label)strong.textContent=label;photoIn(id.querySelector('.rnf-face'),s.photo)}
+ }
+ if(modal?.open){
+  photoIn(modal.querySelector('.ps205-avatar'),s.photo);
+  const title=modal.querySelector('.ps205-display');if(title.textContent!==(s.name||'Mon compte'))title.textContent=s.name||'Mon compte';
+  for(const key of ['.ps205-pick','.ps205-save','.ps205-name'])modal.querySelector(key).disabled=busy||!s.ready;
+  const p=modal.querySelector('.ps205-load');p.textContent=s.ready?'':s.error||'Chargement de votre profil…';p.hidden=s.ready;
+ }
+}
+function schedule(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;paint()})}
+function message(value,isError=false){if(!modal)return;const p=modal.querySelector('.ps205-status');p.textContent=value;p.classList.toggle('ps205-error',isError)}
+function make(){
+ if(modal)return modal;
+ modal=document.createElement('dialog');modal.id='ps205MerchantProfile';modal.setAttribute('aria-labelledby','ps205Title');
+ modal.innerHTML='<header class="ps205-head"><h2 id="ps205Title">Mon profil</h2><button type="button" class="ps205-close" aria-label="Fermer">×</button></header>'+
+ '<div class="ps205-person"><div class="ps205-avatar">'+icon+'</div><strong class="ps205-display"></strong><p>Compte commerçant</p><button type="button" class="ps205-pick">Modifier ma photo</button><input type="file" class="ps205-file" accept="image/*" hidden></div>'+
+ '<form class="ps205-form"><label>Nom affiché<input class="ps205-name" type="text" maxlength="60" autocomplete="given-name" placeholder="Votre prénom"></label><button type="submit" class="ps205-save">Enregistrer</button></form>'+
+ '<p class="ps205-load" role="status" hidden></p><p class="ps205-status" role="status" aria-live="polite"></p>';
+ document.body.appendChild(modal);
+ modal.querySelector('.ps205-close').onclick=()=>modal.close();
+ modal.addEventListener('close',()=>{if(previous?.isConnected)previous.focus({preventScroll:true});previous=null});
+ const input=modal.querySelector('.ps205-file');
+ modal.querySelector('.ps205-name').addEventListener('input',e=>{e.target.dataset.pristine='0'});
+ modal.querySelector('.ps205-pick').onclick=()=>{if(active()&&state().ready&&!busy){input.value='';input.click()}};
+ input.addEventListener('change',()=>{const file=input.files?.[0];input.value='';if(file)savePhoto(file)});
+ modal.querySelector('form').addEventListener('submit',async e=>{
+  e.preventDefault();if(!active()||!state().ready||busy)return;
+  const name=modal.querySelector('.ps205-name').value.trim();const n=epoch;
+  if(!name){message('Saisissez le nom à afficher.',true);return}
+  busy=true;paint();message('Enregistrement…');
+  try{await window.ps139SaveName(name);if(n===epoch)message('Nom enregistré.')}
+  catch(e){if(n===epoch)message('Impossible d’enregistrer le nom. '+e.message,true)}
+  finally{if(n===epoch){busy=false;paint()}}
+ });
+ return modal;
+}
+function open(){
+ if(!active())return;const s=state();const d=make();previous=document.activeElement;
+ d.querySelector('.ps205-name').value=s.name||'';d.querySelector('.ps205-name').dataset.pristine=s.ready?'0':'1';message('');
+ if(!d.open)d.showModal();
+ paint();
+}
+async function preparePhoto(file){
+ if(!file.size||file.size>30*1024*1024||(file.type&&!file.type.startsWith('image/')))throw Error('Choisissez une image de 30 Mo maximum.');
+ // Décodage local et réduction (sans métadonnées EXIF), aucun service tiers.
+ const object=URL.createObjectURL(file);
+ try{
+  const img=new Image();
+  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('Format non lisible. Choisissez une photo JPEG, PNG ou WebP.'));img.src=object});
+  const w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)throw Error('Photo illisible.');
+  const scale=Math.min(1,768/Math.max(w,h)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+  const drawing=canvas.getContext('2d');if(!drawing)throw Error('Photo illisible.');drawing.fillStyle='#FFFFFF';drawing.fillRect(0,0,canvas.width,canvas.height);drawing.drawImage(img,0,0,canvas.width,canvas.height);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));
+  if(!blob||!blob.size||blob.size>3*1024*1024||blob.type!=='image/jpeg')throw Error('Impossible de préparer cette photo.');
+  return new File([blob],'profil.jpg',{type:'image/jpeg'});
+ }finally{URL.revokeObjectURL(object)}
+}
+async function savePhoto(file){
+ if(!active()||!state().ready||busy)return;const n=epoch;busy=true;paint();message('Préparation de la photo…');
+ try{
+  const resized=await preparePhoto(file);if(n!==epoch||!active()||!state().ready)return;
+  message('Enregistrement de la photo…');await window.ps139SaveAvatar(resized);if(n===epoch)message('Photo de profil enregistrée.');
+ }catch(e){if(n===epoch)message('Photo non enregistrée. '+e.message,true)}
+ finally{if(n===epoch){busy=false;paint()}}
+}
+document.addEventListener('click',e=>{const b=e.target.closest?.('#merchantMode .mc-client-header .rnf-identity');if(!b||!active())return;e.preventDefault();open()});
+window.addEventListener('ps139-profile',()=>{const s=state();if(modal?.open){const input=modal.querySelector('.ps205-name');if(input.dataset.pristine==='1'&&s.ready){input.value=s.name||'';input.dataset.pristine='0'}}paint()});
+window.addEventListener('ps139-avatar',paint);
+window.addEventListener('ps-auth-session',()=>{epoch++;busy=false;if(modal?.open)modal.close();schedule()});
+media.addEventListener('change',()=>{if(!media.matches&&modal?.open)modal.close();schedule()});
+function boot(){const mode=$('merchantMode');if(!mode)return;new MutationObserver(schedule).observe(mode,{childList:true,subtree:true});schedule()}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();
+</script>
 </body></html>
