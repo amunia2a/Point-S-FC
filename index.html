@@ -15208,7 +15208,7 @@ function groups(values,ds){
 function chart(values,ds,tone){
  if(!values.some(v=>v>0))return '<div class="ps206-empty">Aucune activité enregistrée sur cette période.</div>';
  const bins=groups(values,ds),max=Math.max(...bins.map(x=>x.value));
- return '<div class="ps206-chart '+tone+'" role="list" aria-label="Évolution des données réelles">'+bins.map(b=>'<div class="ps206-bar-item" role="listitem" aria-label="'+esc(b.title)+' : '+num(b.value)+'"><b>'+num(b.value)+'</b><i style="height:'+(b.value?Math.max(2,Math.round(76*b.value/max)):0)+'px"></i><small>'+esc(b.label)+'</small></div>').join('')+'</div>'
+ return '<div class="ps207-series-chart '+tone+'" role="list" aria-label="Évolution des données réelles">'+bins.map(b=>'<div class="ps206-bar-item" role="listitem" aria-label="'+esc(b.title)+' : '+num(b.value)+'"><b>'+num(b.value)+'</b><i style="height:'+(b.value?Math.max(2,Math.round(76*b.value/max)):0)+'px"></i><small>'+esc(b.label)+'</small></div>').join('')+'</div>'
 }
 function chartBox(title,values,ds,tone){
  const top=best(values,ds);
@@ -22479,13 +22479,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  #merchantMode #mc-stats .ps206-card .sc-icon .ps206-glyph{width:23px;height:23px;flex-basis:23px}
  #merchantMode #mc-stats .ps206-mobile .stats-card strong{font-size:26px!important;color:#183e79!important;font-variant-numeric:tabular-nums}
  #merchantMode #mc-stats .ps206-mobile .stats-card small{font-size:11px!important;font-weight:600!important;color:#627891!important}
- #merchantMode #mc-stats .ps206-chart{display:flex;align-items:flex-end;gap:6px;overflow-x:auto;min-height:112px;padding:7px 3px 4px;scrollbar-width:thin}
+ #merchantMode #mc-stats .ps207-series-chart{display:flex;align-items:flex-end;gap:6px;overflow-x:auto;min-height:112px;padding:7px 3px 4px;scrollbar-width:thin}
  #merchantMode #mc-stats .ps206-bar-item{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;flex:1 0 29px;min-width:29px;max-width:65px;font-size:10px}
  #merchantMode #mc-stats .ps206-bar-item b{font-size:10px;color:#183e79;white-space:nowrap}
  #merchantMode #mc-stats .ps206-bar-item i{display:block;width:75%;border-radius:5px 5px 0 0;background:#83b9eb;min-height:0!important}
- #merchantMode #mc-stats .ps206-chart.green i{background:#77c797}
- #merchantMode #mc-stats .ps206-chart.orange i{background:#e2bf69}
- #merchantMode #mc-stats .ps206-chart.pink i{background:#bda0e8}
+ #merchantMode #mc-stats .ps207-series-chart.green i{background:#77c797}
+ #merchantMode #mc-stats .ps207-series-chart.orange i{background:#e2bf69}
+ #merchantMode #mc-stats .ps207-series-chart.pink i{background:#bda0e8}
  #merchantMode #mc-stats .ps206-bar-item small{font-size:9px;color:#627891;white-space:nowrap}
  #merchantMode #mc-stats .ps206-empty{padding:18px 4px;text-align:center;color:#627891;font-size:12px}
  #merchantMode #mc-stats .ps206-review-empty{display:flex;align-items:center;gap:12px}
